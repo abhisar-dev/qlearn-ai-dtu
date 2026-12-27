@@ -1,0 +1,183 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Cpu } from "lucide-react";
+import { api, getStoredToken } from "@/lib/api";
+import type { LessonDetail } from "@/lib/types";
+import MentorDrawer from "@/components/MentorDrawer";
+
+export default function LessonDetailPage() {
+  const params = useParams<{ slug: string }>();
+  const slug = params?.slug;
+  const [lesson, setLesson] = useState<LessonDetail | null>(null);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!slug) return;
+    api
+      .getLesson(slug)
+      .then((res) => setLesson(res))
+      .catch((err) => setError(err instanceof Error ? err.message : "Lesson not found."));
+  }, [slug]);
+
+  const handleMarkComplete = async (kcPassed: boolean) => {
+    if (!lesson) return;
+    if (!getStoredToken()) {
+      setStatusMsg("Sign in to save your lesson progress to your account.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.updateProgress({
+        lesson_slug: lesson.slug,
+        status: "completed",
+        knowledge_check_passed: kcPassed,
+      });
+      setLesson({ ...lesson, status: "completed", knowledge_check_passed: kcPassed });
+      setStatusMsg("Progress saved!");
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : "Could not save progress.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (error) return <p className="text-sm text-rose-300">{error}</p>;
+  if (!lesson) return <p className="text-sm text-slate-400">Loading lesson...</p>;
+
+  const isCorrect = selectedOption === lesson.knowledge_check.correct_index;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/learn" className="inline-flex items-center gap-1.5 text-xs text-cyan-400 hover:underline">
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to Curriculum
+      </Link>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <div className="quantum-card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs text-cyan-400">
+                LESSON {String(lesson.order_index).padStart(2, "0")} · {lesson.difficulty.toUpperCase()}
+              </span>
+              {lesson.status === "completed" && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-0.5 text-xs text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Completed
+                </span>
+              )}
+            </div>
+            <h1 className="text-2xl font-bold text-white">{lesson.title}</h1>
+            <p className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3 text-xs text-indigo-200">
+              <strong>Learning Objective:</strong> {lesson.objective}
+            </p>
+            <p className="text-sm leading-relaxed text-slate-300">{lesson.intro}</p>
+            <div className="space-y-2">
+              <h2 className="text-base font-bold text-white">Conceptual Explanation</h2>
+              <p className="text-sm leading-relaxed text-slate-300">{lesson.concept_explanation}</p>
+            </div>
+            <div className="rounded-xl border border-cyan-500/25 bg-[#080f24] p-4 space-y-2">
+              <h2 className="text-sm font-bold text-cyan-300">Mathematical Formulation</h2>
+              <p className="font-mono text-xs leading-relaxed text-slate-200">{lesson.math_explanation}</p>
+              <p className="text-xs text-slate-400">{lesson.analogy_vs_math_note}</p>
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-base font-bold text-white">Practical Example</h2>
+              <p className="text-sm text-slate-300">{lesson.practical_example}</p>
+              {lesson.starter_circuit && (
+                <Link
+                  href={`/circuit-lab?load=${encodeURIComponent(JSON.stringify(lesson.starter_circuit))}`}
+                  className="mt-2 inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+                >
+                  <Cpu className="h-4 w-4" />
+                  Open Starter Circuit in Circuit Lab
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="quantum-card p-6 space-y-3">
+            <h2 className="flex items-center gap-2 text-base font-bold text-amber-300">
+              <AlertTriangle className="h-4 w-4" /> Common Misconceptions
+            </h2>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-300">
+              {lesson.misconceptions.map((m, idx) => (
+                <li key={idx}>{m}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="quantum-card p-6 space-y-4">
+            <h2 className="text-base font-bold text-white">Knowledge Check</h2>
+            <p className="text-sm text-slate-200">{lesson.knowledge_check.question}</p>
+            <div className="space-y-2">
+              {lesson.knowledge_check.options.map((opt, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setSelectedOption(idx);
+                    setChecked(false);
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-left text-xs transition ${
+                    selectedOption === idx
+                      ? "border-cyan-400 bg-cyan-500/15 text-white"
+                      : "border-slate-700 bg-[#080f24] text-slate-300 hover:border-slate-500"
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={selectedOption === null}
+                onClick={() => {
+                  setChecked(true);
+                  if (selectedOption === lesson.knowledge_check.correct_index) {
+                    handleMarkComplete(true);
+                  }
+                }}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              >
+                Check Answer
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleMarkComplete(isCorrect)}
+                className="rounded-xl border border-emerald-500/40 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10"
+              >
+                {saving ? "Saving..." : "Mark Lesson Complete"}
+              </button>
+            </div>
+            {checked && (
+              <div
+                className={`rounded-xl p-3 text-xs ${
+                  isCorrect ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"
+                }`}
+              >
+                <strong>{isCorrect ? "Correct!" : "Not quite."}</strong> {lesson.knowledge_check.explanation}
+              </div>
+            )}
+            {statusMsg && <p className="text-xs text-cyan-300">{statusMsg}</p>}
+          </div>
+        </div>
+
+        <div className="lg:col-span-1">
+          <MentorDrawer
+            lessonSlug={lesson.slug}
+            circuit={lesson.starter_circuit || undefined}
+            defaultQuestion={`Explain the key idea behind ${lesson.title}`}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
