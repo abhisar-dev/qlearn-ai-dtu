@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Atom, LogOut, Menu, WifiOff, X } from "lucide-react";
+import { Atom, LogIn, LogOut, Menu, UserPlus, WifiOff, X } from "lucide-react";
 import { api, clearAuth, getStoredUser, saveAuth } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
 const NAV_LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
   { href: "/learn", label: "Learn" },
   { href: "/animations", label: "Animations" },
   { href: "/circuit-lab", label: "Circuit Lab" },
   { href: "/algorithms", label: "Algorithms" },
-  { href: "/code-lab", label: "Code Lab" },
+  { href: "/code-lab", label: "Code" },
   { href: "/quizzes", label: "Quizzes" },
-  { href: "/mentor", label: "QT Mentor" },
+  { href: "/dashboard", label: "Dashboard" },
 ];
 
 export default function Navbar() {
@@ -29,14 +28,11 @@ export default function Navbar() {
     const sync = () => setUser(getStoredUser());
     sync();
 
-    // Verify HttpOnly session cookie with backend on initial mount if profile is cached
     if (getStoredUser()) {
       api
         .getMe()
         .then((res) => saveAuth(undefined, res.user))
-        .catch(() => {
-          // 401 handler inside apiFetch clears stale cached display profile
-        });
+        .catch(() => undefined);
     }
 
     const onStorage = (e: StorageEvent) => {
@@ -61,41 +57,41 @@ export default function Navbar() {
     try {
       await api.logout();
     } catch {
-      // clear locally even if session already expired
+      // clear locally even if already expired
     }
     clearAuth();
     router.push("/");
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-indigo-900/60 bg-[#060b19]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#060a12]/85 backdrop-blur-md">
       {offline && (
         <div className="flex items-center justify-center gap-2 bg-amber-500/15 px-4 py-1.5 text-xs font-medium text-amber-200">
           <WifiOff className="h-3.5 w-3.5" />
           Offline Mode — Cached learning pages & animations stay available; Qiskit Aer simulation requires connectivity.
         </div>
       )}
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-white">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-600 text-slate-950">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-base font-extrabold tracking-tight text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-500/15 text-sky-400">
             <Atom className="h-5 w-5" />
           </span>
           <span>
-            QLearn <span className="text-cyan-400">AI</span>
+            QLearn <span className="text-sky-400">AI</span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
           {NAV_LINKS.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                   active
-                    ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30"
-                    : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                    ? "bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30"
+                    : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
                 }`}
               >
                 {item.label}
@@ -104,35 +100,45 @@ export default function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
           {user ? (
             <>
-              <span className="text-xs text-slate-300">
+              <Link href="/dashboard" className="text-xs text-slate-300 hover:text-white">
                 {user.full_name}{" "}
                 <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] uppercase text-indigo-300">
                   {user.learner_level}
                 </span>
-              </span>
+              </Link>
               <button
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-cyan-400/50 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-sky-400/50 hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Logout
               </button>
             </>
           ) : (
-            <Link
-              href="/auth"
-              className="rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90"
-            >
-              Sign In
-            </Link>
+            <>
+              <Link
+                href="/auth"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 px-3.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/10"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Log in
+              </Link>
+              <Link
+                href="/auth?mode=register"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-300"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Sign up
+              </Link>
+            </>
           )}
         </div>
 
         <button
-          className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 md:hidden"
+          className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 lg:hidden"
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label="Toggle menu"
         >
@@ -141,7 +147,7 @@ export default function Navbar() {
       </div>
 
       {menuOpen && (
-        <div className="border-t border-indigo-900/60 bg-[#080f24] px-4 py-3 md:hidden">
+        <div className="border-t border-slate-800/80 bg-[#080d19] px-4 py-3 lg:hidden">
           <div className="flex flex-col gap-1">
             {NAV_LINKS.map((item) => (
               <Link
@@ -153,6 +159,13 @@ export default function Navbar() {
                 {item.label}
               </Link>
             ))}
+            <Link
+              href="/mentor"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm text-sky-300 hover:bg-slate-800"
+            >
+              QT Mentor
+            </Link>
             {user ? (
               <button
                 onClick={() => {
@@ -167,9 +180,9 @@ export default function Navbar() {
               <Link
                 href="/auth"
                 onClick={() => setMenuOpen(false)}
-                className="mt-2 rounded-lg bg-cyan-500 px-3 py-2 text-center text-sm font-semibold text-slate-950"
+                className="mt-2 rounded-lg bg-sky-400 px-3 py-2 text-center text-sm font-bold text-slate-950"
               >
-                Sign In / Register
+                Log in / Sign up
               </Link>
             )}
           </div>

@@ -98,11 +98,21 @@ export default function AlgorithmDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/algorithms" className="inline-flex items-center gap-1.5 text-xs text-cyan-400 hover:underline">
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to Algorithms
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/algorithms" className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:underline">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Algorithms
+        </Link>
+        <nav className="flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-400">
+          <a href="#overview" className="rounded-lg border border-slate-800 bg-[#0b1324] px-2.5 py-1 hover:border-sky-400/50 hover:text-sky-200">Overview</a>
+          {alg.supports_optimization && (
+            <a href="#optimizer" className="rounded-lg border border-slate-800 bg-[#0b1324] px-2.5 py-1 hover:border-sky-400/50 hover:text-sky-200">Optimizer</a>
+          )}
+          <a href="#simulation" className="rounded-lg border border-slate-800 bg-[#0b1324] px-2.5 py-1 hover:border-sky-400/50 hover:text-sky-200">Simulation</a>
+          <a href="#tutor" className="rounded-lg border border-slate-800 bg-[#0b1324] px-2.5 py-1 hover:border-sky-400/50 hover:text-sky-200">QT Tutor</a>
+        </nav>
+      </div>
 
-      <div className="quantum-card space-y-4 p-6">
+      <div id="overview" className="quantum-card scroll-mt-20 space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="font-mono text-xs text-cyan-400">
@@ -194,7 +204,7 @@ export default function AlgorithmDetailPage() {
 
       {/* Live Variational Classical Optimization Loop (QAOA & VQE) */}
       {alg.supports_optimization && (
-        <div className="quantum-card space-y-4 p-6">
+        <div id="optimizer" className="quantum-card scroll-mt-20 space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="inline-flex items-center gap-2 text-base font-bold text-white">
@@ -304,7 +314,7 @@ export default function AlgorithmDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div id="simulation" className="grid scroll-mt-20 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
           {simResult ? (
             <SimulationResults result={simResult} />
@@ -315,7 +325,7 @@ export default function AlgorithmDetailPage() {
             </div>
           )}
         </div>
-        <div className="xl:col-span-1">
+        <div id="tutor" className="scroll-mt-20 xl:col-span-1">
           <MentorDrawer
             circuit={alg.circuit_ir}
             simulationId={simId}

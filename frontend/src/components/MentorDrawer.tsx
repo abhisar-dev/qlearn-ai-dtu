@@ -77,6 +77,12 @@ export default function MentorDrawer({
   const [inlineRunningIdx, setInlineRunningIdx] = useState<number | null>(null);
 
   useEffect(() => {
+    if (defaultQuestion) {
+      setQuestion(defaultQuestion);
+    }
+  }, [defaultQuestion]);
+
+  useEffect(() => {
     const user = getStoredUser();
     if (user?.learner_level) {
       setLevel(user.learner_level);

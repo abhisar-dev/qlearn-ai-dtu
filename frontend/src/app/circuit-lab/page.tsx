@@ -387,6 +387,34 @@ function CircuitLabContent() {
         </div>
       </div>
 
+      {/* Top Presets Strip matching reference Circuit Lab */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-slate-400">Presets:</span>
+        {[
+          { label: "Bell State (Entanglement)", q: 2, ops: DEFAULT_BELL_IR.operations },
+          { label: "Superposition", q: 1, ops: [{ gate: "h" as GateName, controls: [], targets: [0], parameters: [] }] },
+          { label: "Phase (+Y)", q: 1, ops: [{ gate: "h" as GateName, controls: [], targets: [0], parameters: [] }, { gate: "s" as GateName, controls: [], targets: [0], parameters: [] }] },
+          { label: "GHZ (3q)", q: 3, ops: [{ gate: "h" as GateName, controls: [], targets: [0], parameters: [] }, { gate: "cx" as GateName, controls: [0], targets: [1], parameters: [] }, { gate: "cx" as GateName, controls: [1], targets: [2], parameters: [] }] },
+        ].map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            onClick={() => {
+              setQubits(preset.q);
+              setOperations(preset.ops);
+              setCustomMeasurements(null);
+              setMeasureAll(true);
+              setSimId(undefined);
+              setSimResult(null);
+              setStaleCircuit(false);
+            }}
+            className="rounded-full border border-slate-700/80 bg-[#0b1324] px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-400/50"
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
       {/* Draggable Gate Palette */}
       <div className="quantum-card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
@@ -424,17 +452,25 @@ function CircuitLabContent() {
 
       {/* Controls Bar */}
       <div className="quantum-card grid gap-4 p-5 md:grid-cols-4">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-300">Qubits (1–8)</label>
-          <select
-            value={qubits}
-            onChange={(e) => handleQubitCountChange(Number(e.target.value))}
-            className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-white"
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-slate-300">Qubits</label>
+          <button
+            type="button"
+            onClick={() => qubits > 1 && handleQubitCountChange(qubits - 1)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#080d19] text-sm font-bold text-slate-200 hover:border-sky-400"
+            aria-label="Remove qubit"
           >
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <option key={n} value={n}>{n} Qubit{n > 1 ? "s" : ""}</option>
-            ))}
-          </select>
+            −
+          </button>
+          <span className="w-6 text-center font-mono text-sm font-bold text-white">{qubits}</span>
+          <button
+            type="button"
+            onClick={() => qubits < 8 && handleQubitCountChange(qubits + 1)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#080d19] text-sm font-bold text-slate-200 hover:border-sky-400"
+            aria-label="Add qubit"
+          >
+            +
+          </button>
         </div>
 
         <div>
