@@ -12,7 +12,7 @@ LESSONS_DATA = [
         "difficulty": "Beginner",
         "duration_minutes": 8,
         "objective": "Distinguish deterministic classical bits (0 or 1) from quantum bits (qubits) represented as unit vectors in a 2D complex Hilbert space.",
-        "intro": "Every classical computer stores information in bits that are strictly 0 or 1. Quantum computers use qubits, which obey the rules of quantum mechanics.",
+        "intro": "Every classical computer stores information in bits that are strictly 0 or 1. Quantum computers use qubits, which obey the rules of quantum mechanics. Notably, in 2019 Google's Sycamore processor completed a specialized random circuit sampling task in ~200 seconds vs. classical supercomputer estimates often cited around ~10,000 years (subsequent classical algorithms narrowed that gap, showing why rigorous benchmarking matters). Platforms like QLearn AI also align with India's National Quantum Mission goal of building a quantum-ready workforce without requiring physical hardware in every college lab.",
         "concept_explanation": "A classical bit is like a light switch: either OFF (0) or ON (1). A qubit can exist in a linear combination (superposition) of both basis states |0⟩ and |1⟩ until it is measured, at which point it yields a single classical outcome 0 or 1.",
         "math_explanation": "A pure qubit state is a unit vector |ψ⟩ = α|0⟩ + β|1⟩ ∈ ℂ², where α, β ∈ ℂ satisfy the normalization condition |α|² + |β|² = 1.",
         "analogy_vs_math_note": "Analogy: A spinning coin or a point on a globe. Exact Math: A normalized vector in ℂ² with complex probability amplitudes α and β (a classical coin has no complex phase and cannot interfere).",
@@ -340,12 +340,12 @@ LESSONS_DATA = [
         "title": "Introduction to Quantum Algorithms",
         "difficulty": "Intermediate",
         "duration_minutes": 15,
-        "objective": "Connect superposition, phase kickback, entanglement, and interference to Deutsch-Jozsa, Bernstein-Vazirani, Grover's Search, and Teleportation.",
+        "objective": "Connect superposition, phase kickback, entanglement, interference, and variational loops to Deutsch-Jozsa, Bernstein-Vazirani, Grover's Search, Quantum Teleportation, QAOA, and VQE.",
         "intro": "Quantum algorithms combine all the building blocks you have mastered to outperform classical algorithms on structured problems.",
         "concept_explanation": "Most foundational quantum algorithms follow a clear pattern: (1) Prepare uniform superposition with H gates, (2) Apply a problem-specific oracle that marks answers in phase, (3) Apply an interference/diffusion layer to convert phase into measurable probabilities.",
         "math_explanation": "Oracle queries encode f(x) into phases (-1)^{f(x)} via phase kickback; interference transforms phase structure into peak probabilities |α_target|² ≈ 1.",
         "analogy_vs_math_note": "Analogy: Tagging the right key with a phase flip and amplifying its echo. Exact Math: Unitary query complexity O(1) for DJ/BV and O(√N) for Grover.",
-        "practical_example": "Launch the Algorithm Explorer to simulate Deutsch-Jozsa, Bernstein-Vazirani, Grover's Search, and Quantum Teleportation live on Qiskit Aer.",
+        "practical_example": "Launch the Algorithm Explorer to simulate Deutsch-Jozsa, Bernstein-Vazirani, Grover's Search, Quantum Teleportation, QAOA, and VQE live on Qiskit Aer.",
         "misconceptions": [
             "Quantum computers do not speed up every problem exponentially — Grover gives a quadratic O(√N) speedup for unstructured search."
         ],
@@ -444,7 +444,7 @@ QUIZZES_DATA = [
         "title": "Quantum Algorithms Mastery",
         "topic": "Algorithms",
         "difficulty": "Intermediate",
-        "description": "Check your understanding of Deutsch-Jozsa, Bernstein-Vazirani, Grover's Search, and Teleportation.",
+        "description": "Check your understanding of Deutsch-Jozsa, Bernstein-Vazirani, Grover's Search, Quantum Teleportation, QAOA, and VQE.",
         "questions": [
             {
                 "id": "a1",
@@ -479,6 +479,30 @@ QUIZZES_DATA = [
                 "correct_index": 1,
                 "explanation": "Without Alice's 2 classical measurement bits, Bob's qubit appears completely random (maximally mixed)."
             },
+            {
+                "id": "a5",
+                "prompt": "In QAOA for MaxCut, what are the two alternating quantum layers tuned by the classical optimizer?",
+                "options": [
+                    "Oracle and Hadamard only",
+                    "Problem/Cost unitary e^(-iγH_C) and Mixer unitary e^(-iβH_B)",
+                    "SWAP and Reset layers",
+                    "Measurement and Cloning layers"
+                ],
+                "correct_index": 1,
+                "explanation": "QAOA alternates a problem-encoding cost Hamiltonian layer (parameter γ) with a transverse mixer layer (parameter β)."
+            },
+            {
+                "id": "a6",
+                "prompt": "In VQE, what role does the classical optimizer perform?",
+                "options": [
+                    "It physically cools the quantum processor",
+                    "It iteratively updates ansatz parameters θ to minimize the measured energy expectation ⟨ψ(θ)|H|ψ(θ)⟩",
+                    "It replaces the quantum circuit completely",
+                    "It clones the trial statevector"
+                ],
+                "correct_index": 1,
+                "explanation": "VQE is a hybrid loop: the quantum circuit estimates ⟨ψ(θ)|H|ψ(θ)⟩ and the classical optimizer adjusts θ toward the ground-state energy."
+            },
         ],
     },
 ]
@@ -497,10 +521,10 @@ CHALLENGES_DATA = [
     },
     {
         "slug": "challenge-bell-state",
-        "title": "Challenge 2: Entangle a Bell Pair",
+        "title": "Challenge 2: Entangle Bell Pair |Φ+⟩",
         "difficulty": "Beginner",
         "topic": "Entanglement",
-        "description": "Build a 2-qubit circuit that creates a Bell state with 50% |00⟩ and 50% |11⟩ (and 0% |01⟩, |10⟩).",
+        "description": "Build a 2-qubit circuit that creates the Bell state |Φ+⟩ = (|00⟩ + |11⟩)/√2 (50% |00⟩, 50% |11⟩, positive relative phase).",
         "required_qubits": 2,
         "target_probabilities": {"00": 0.5, "11": 0.5, "01": 0.0, "10": 0.0},
         "tolerance": 0.02,
@@ -524,7 +548,7 @@ CHALLENGES_DATA = [
         "topic": "Multi-Qubit Systems",
         "description": "Entangle 3 qubits into the GHZ state (|000⟩ + |111⟩)/√2 with 50% |000⟩ and 50% |111⟩.",
         "required_qubits": 3,
-        "target_probabilities": {"000": 0.5, "111": 0.5},
+        "target_probabilities": {"000": 0.5, "111": 0.5, "001": 0.0, "010": 0.0, "011": 0.0, "100": 0.0, "101": 0.0, "110": 0.0},
         "tolerance": 0.02,
         "hint": "Apply H(0), then CNOT(0, 1), then CNOT(1, 2).",
     },
@@ -532,20 +556,27 @@ CHALLENGES_DATA = [
 
 
 def seed_database(db: Session) -> None:
-    """Idempotently seed all 11 lessons, 3 quizzes, and 4 challenges."""
-    for item in LESSONS_DATA:
-        existing = db.query(Lesson).filter(Lesson.slug == item["slug"]).first()
-        if not existing:
-            db.add(Lesson(**item))
+    """Idempotently seed/sync all 11 lessons, 3 quizzes, and 4 challenges (safe under concurrent workers)."""
+    from sqlalchemy.exc import IntegrityError
 
-    for item in QUIZZES_DATA:
-        existing = db.query(Quiz).filter(Quiz.slug == item["slug"]).first()
-        if not existing:
-            db.add(Quiz(**item))
-
-    for item in CHALLENGES_DATA:
-        existing = db.query(Challenge).filter(Challenge.slug == item["slug"]).first()
-        if not existing:
-            db.add(Challenge(**item))
-
-    db.commit()
+    for model_cls, items in (
+        (Lesson, LESSONS_DATA),
+        (Quiz, QUIZZES_DATA),
+        (Challenge, CHALLENGES_DATA),
+    ):
+        for item in items:
+            try:
+                existing = db.query(model_cls).filter(model_cls.slug == item["slug"]).first()
+                if not existing:
+                    db.add(model_cls(**item))
+                    db.commit()
+                else:
+                    changed = False
+                    for k, v in item.items():
+                        if k != "slug" and getattr(existing, k) != v:
+                            setattr(existing, k, v)
+                            changed = True
+                    if changed:
+                        db.commit()
+            except IntegrityError:
+                db.rollback()

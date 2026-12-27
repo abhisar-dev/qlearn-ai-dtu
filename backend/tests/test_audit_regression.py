@@ -230,7 +230,7 @@ def test_mentor_cross_user_isolation_and_unrun_circuit_grounding(client):
     )
     assert qt_unrun.status_code == 200
     assert qt_unrun.json()["grounded_on_simulation"] is False
-    assert "not been simulated yet" in qt_unrun.json()["answer"].lower()
+    assert "not been executed yet" in qt_unrun.json()["answer"].lower()
 
 
 def test_rate_limiter_enforces_429(client):

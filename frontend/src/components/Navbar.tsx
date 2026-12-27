@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Atom, LogOut, Menu, X } from "lucide-react";
-import { api, clearAuth, getStoredUser } from "@/lib/api";
+import { Atom, LogOut, Menu, WifiOff, X } from "lucide-react";
+import { api, clearAuth, getStoredUser, saveAuth } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
 const NAV_LINKS = [
@@ -23,19 +23,45 @@ export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     const sync = () => setUser(getStoredUser());
     sync();
+
+    // Verify HttpOnly session cookie with backend on initial mount if profile is cached
+    if (getStoredUser()) {
+      api
+        .getMe()
+        .then((res) => saveAuth(undefined, res.user))
+        .catch(() => {
+          // 401 handler inside apiFetch clears stale cached display profile
+        });
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "qlearn_user_profile") sync();
+    };
+    const updateOnline = () => setOffline(!navigator.onLine);
+    updateOnline();
+
     window.addEventListener("qlearn-auth-changed", sync);
-    return () => window.removeEventListener("qlearn-auth-changed", sync);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("online", updateOnline);
+    window.addEventListener("offline", updateOnline);
+    return () => {
+      window.removeEventListener("qlearn-auth-changed", sync);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("online", updateOnline);
+      window.removeEventListener("offline", updateOnline);
+    };
   }, []);
 
   const handleLogout = async () => {
     try {
       await api.logout();
     } catch {
-      // clear locally even if token already expired
+      // clear locally even if session already expired
     }
     clearAuth();
     router.push("/");
@@ -43,6 +69,12 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-indigo-900/60 bg-[#060b19]/90 backdrop-blur-md">
+      {offline && (
+        <div className="flex items-center justify-center gap-2 bg-amber-500/15 px-4 py-1.5 text-xs font-medium text-amber-200">
+          <WifiOff className="h-3.5 w-3.5" />
+          Offline Mode — Cached learning pages & animations stay available; Qiskit Aer simulation requires connectivity.
+        </div>
+      )}
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-white">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-600 text-slate-950">

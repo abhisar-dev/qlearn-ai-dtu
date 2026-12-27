@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Code2, Play, ShieldAlert } from "lucide-react";
-import { api } from "@/lib/api";
+import { Bot, CheckCircle2, Code2, Play, ShieldAlert } from "lucide-react";
+import { api, ApiError } from "@/lib/api";
 import type { CircuitIR, SimulationResult } from "@/lib/types";
 import SimulationResults from "@/components/SimulationResults";
+import MentorDrawer from "@/components/MentorDrawer";
 
 const SAMPLES: { label: string; code: string }[] = [
   {
@@ -52,25 +53,37 @@ export default function CodeLabPage() {
   const [shots, setShots] = useState(1024);
   const [loading, setLoading] = useState(false);
   const [parsedIR, setParsedIR] = useState<CircuitIR | null>(null);
+  const [simId, setSimId] = useState<string | undefined>(undefined);
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [qtExplanation, setQtExplanation] = useState<string | null>(null);
 
   const handleRun = async (runSim: boolean) => {
     setLoading(true);
     setError(null);
+    setQtExplanation(null);
     setWarnings([]);
+    if (!runSim) {
+      setSimResult(null);
+      setSimId(undefined);
+    }
     try {
-      const res = await api.parseCode(code, runSim, shots);
+      const res = await api.parseCode(code, runSim, shots, false);
       setParsedIR(res.circuit_ir);
       setWarnings(res.warnings || []);
-      if (res.simulation) {
-        setSimResult(res.simulation);
-      }
+      setSimId(res.simulation_id);
+      setSimResult(res.simulation ?? null);
     } catch (err) {
       setParsedIR(null);
+      setSimId(undefined);
       setSimResult(null);
-      setError(err instanceof Error ? err.message : "Failed to parse code.");
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setQtExplanation(err.qtExplanation || null);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to parse code.");
+      }
     } finally {
       setLoading(false);
     }
@@ -94,6 +107,7 @@ export default function CodeLabPage() {
             onClick={() => {
               setCode(s.code);
               setError(null);
+              setQtExplanation(null);
             }}
             className="rounded-lg border border-slate-700 bg-[#0d152c] px-3 py-1.5 text-xs text-slate-200 hover:border-cyan-400/50"
           >
@@ -103,7 +117,7 @@ export default function CodeLabPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="quantum-card flex flex-col p-4 space-y-3">
+        <div className="quantum-card flex flex-col space-y-3 p-4">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-cyan-300">
               <Code2 className="h-4 w-4" /> circuit.py (Safe Qiskit DSL)
@@ -123,6 +137,7 @@ export default function CodeLabPage() {
             onChange={(e) => setCode(e.target.value)}
             rows={12}
             spellCheck={false}
+            aria-label="Safe Qiskit DSL code editor"
             className="w-full rounded-xl border border-slate-700 bg-[#050914] p-4 font-mono text-xs leading-relaxed text-cyan-100 focus:border-cyan-400 focus:outline-none"
           />
           <div className="flex flex-wrap gap-2">
@@ -144,14 +159,24 @@ export default function CodeLabPage() {
           </div>
         </div>
 
-        <div className="quantum-card p-4 space-y-3">
+        <div className="quantum-card space-y-3 p-4">
           <h2 className="text-sm font-bold text-white">AST Parser Output & Canonical Circuit IR</h2>
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-              <div>
-                <strong>Rejected by Safe Parser:</strong> {error}
+            <div className="space-y-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+              <div className="flex items-start gap-2">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <div>
+                  <strong>Rejected by Safe Parser:</strong> {error}
+                </div>
               </div>
+              {qtExplanation && (
+                <div className="flex items-start gap-2 rounded-lg border border-cyan-500/25 bg-[#080f24] p-2.5 text-cyan-100">
+                  <Bot className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+                  <div>
+                    <strong className="text-cyan-300">QT Explanation:</strong> {qtExplanation}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {warnings.map((w, i) => (
@@ -179,7 +204,18 @@ export default function CodeLabPage() {
         </div>
       </div>
 
-      {simResult && <SimulationResults result={simResult} />}
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          {simResult && <SimulationResults result={simResult} />}
+        </div>
+        <div className="xl:col-span-1">
+          <MentorDrawer
+            circuit={parsedIR ?? undefined}
+            simulationId={simId}
+            defaultQuestion="Explain what my Qiskit code does gate by gate."
+          />
+        </div>
+      </div>
     </div>
   );
 }

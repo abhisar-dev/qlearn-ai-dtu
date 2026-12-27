@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, Cpu, Sparkles, Trash2, Trophy } from "lucide-react";
-import { api, getStoredToken } from "@/lib/api";
+import { BookOpen, Cpu, Pencil, Sparkles, Trash2, Trophy } from "lucide-react";
+import { api, ApiError, getStoredUser, saveAuth } from "@/lib/api";
 import type { SavedCircuit } from "@/lib/types";
 
 export default function DashboardPage() {
@@ -11,22 +11,28 @@ export default function DashboardPage() {
   const [authed, setAuthed] = useState(false);
   const [progress, setProgress] = useState<Awaited<ReturnType<typeof api.getProgress>> | null>(null);
   const [circuits, setCircuits] = useState<SavedCircuit[]>([]);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
-    const token = getStoredToken();
-    if (!token) {
+    const cached = getStoredUser();
+    if (!cached) {
       setAuthed(false);
       setLoading(false);
       return;
     }
-    setAuthed(true);
     try {
       const [progRes, circRes] = await Promise.all([api.getProgress(), api.getCircuits()]);
       setProgress(progRes);
       setCircuits(circRes.circuits);
+      setAuthed(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load dashboard.");
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthed(false);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not load dashboard.");
+      }
     } finally {
       setLoading(false);
     }
@@ -45,11 +51,35 @@ export default function DashboardPage() {
     }
   };
 
+  const handleRenameSubmit = async (id: string) => {
+    if (!renameText.trim()) return;
+    try {
+      const updated = await api.updateCircuit(id, { name: renameText.trim() });
+      setCircuits((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      setRenamingId(null);
+      setRenameText("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to rename circuit.");
+    }
+  };
+
+  const handleLevelChange = async (level: "beginner" | "intermediate" | "advanced") => {
+    try {
+      const res = await api.updateMe({ learner_level: level });
+      saveAuth(undefined, res.user);
+      if (progress) {
+        setProgress({ ...progress, user: res.user });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update learner level.");
+    }
+  };
+
   if (loading) return <p className="text-sm text-slate-400">Loading your quantum dashboard...</p>;
 
   if (!authed) {
     return (
-      <div className="quantum-card mx-auto max-w-lg p-8 text-center space-y-4">
+      <div className="quantum-card mx-auto max-w-lg space-y-4 p-8 text-center">
         <h1 className="text-2xl font-bold text-white">Sign in to view your Dashboard</h1>
         <p className="text-sm text-slate-400">
           Track completed lessons, saved quantum circuits, quiz attempts, and personalized next-step recommendations.
@@ -75,7 +105,19 @@ export default function DashboardPage() {
             Your progress is persisted in the QLearn AI database and powers your next-step recommendations.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {progress && (
+            <select
+              value={progress.user.learner_level}
+              onChange={(e) => handleLevelChange(e.target.value as "beginner" | "intermediate" | "advanced")}
+              className="rounded-xl border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-slate-200"
+              aria-label="Learner level preference"
+            >
+              <option value="beginner">Level: Beginner</option>
+              <option value="intermediate">Level: Intermediate</option>
+              <option value="advanced">Level: Advanced</option>
+            </select>
+          )}
           <Link href="/circuit-lab" className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950">
             Open Circuit Lab
           </Link>
@@ -110,7 +152,9 @@ export default function DashboardPage() {
           </div>
           <div className="quantum-card p-5">
             <p className="text-xs text-slate-400">Challenges Passed</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-300">{progress.summary.challenges_passed} / 4</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-300">
+              {progress.summary.challenges_passed} / {progress.summary.total_challenges}
+            </p>
             <p className="mt-1 text-[11px] text-slate-400">Verified on Qiskit Aer</p>
           </div>
         </div>
@@ -144,7 +188,7 @@ export default function DashboardPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="quantum-card p-5 space-y-4">
+        <section className="quantum-card space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-base font-bold text-white">
             <Cpu className="h-4 w-4 text-cyan-400" />
             Your Saved Circuits
@@ -162,36 +206,70 @@ export default function DashboardPage() {
               {circuits.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080f24] p-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#080f24] p-3"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-white">{c.name}</p>
-                    <p className="text-xs text-slate-400">
-                      {c.qubits} qubits · {c.gate_count} gates
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href={`/circuit-lab?load=${encodeURIComponent(JSON.stringify(c.circuit_ir))}`}
-                      className="rounded-lg bg-indigo-600/80 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
-                    >
-                      Open
-                    </Link>
-                    <button
-                      onClick={() => handleDelete(c.id)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
-                      aria-label={`Delete ${c.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {renamingId === c.id ? (
+                    <div className="flex flex-1 items-center gap-2">
+                      <input
+                        value={renameText}
+                        onChange={(e) => setRenameText(e.target.value)}
+                        className="flex-1 rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
+                      />
+                      <button
+                        onClick={() => handleRenameSubmit(c.id)}
+                        className="rounded bg-cyan-500 px-2.5 py-1 text-xs font-semibold text-slate-950"
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setRenamingId(null)}
+                        className="text-xs text-slate-400"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <p className="text-sm font-semibold text-white">{c.name}</p>
+                        <p className="text-xs text-slate-400">
+                          {c.qubits} qubits · {c.gate_count} gates
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/circuit-lab?load=${encodeURIComponent(JSON.stringify(c.circuit_ir))}`}
+                          className="rounded-lg bg-indigo-600/80 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                        >
+                          Open
+                        </Link>
+                        <button
+                          onClick={() => {
+                            setRenamingId(c.id);
+                            setRenameText(c.name);
+                          }}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-cyan-300"
+                          aria-label={`Rename ${c.name}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c.id)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
+                          aria-label={`Delete ${c.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </section>
 
-        <section className="quantum-card p-5 space-y-4">
+        <section className="quantum-card space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-base font-bold text-white">
             <Trophy className="h-4 w-4 text-amber-400" />
             Recent Quiz Attempts
@@ -223,7 +301,7 @@ export default function DashboardPage() {
           )}
           <Link href="/learn" className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:underline">
             <BookOpen className="h-3.5 w-3.5" />
-            Browse all 11 curriculum lessons →
+            Browse all {progress?.summary.total_lessons ?? 11} curriculum lessons →
           </Link>
         </section>
       </div>

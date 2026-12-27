@@ -1,11 +1,24 @@
-"""Verified Quantum Algorithms catalog for the QLearn AI Algorithm Explorer.
+"""Verified Quantum Algorithms catalog and real classical optimization loops for QAOA & VQE.
 
 Includes all 5 algorithms from PDF Page 3 (Deutsch-Jozsa, Grover's Search,
 Quantum Teleportation, QAOA, VQE) plus Bernstein-Vazirani.
 """
 
 import math
-from typing import Dict, List, Any
+from typing import Any, Dict, List, Optional
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import SparsePauliOp, Statevector
+from scipy.optimize import minimize
+
+from app.quantum.circuit_ir import CircuitIR
+from app.quantum.simulator import (
+    acquire_simulation_slot,
+    compute_statevector_fidelity,
+    run_simulation,
+    verify_teleportation_mid_circuit_aer,
+)
+
 
 ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
     {
@@ -50,6 +63,13 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "expected_probability": 1.0,
             "interpretation": "Measuring q0 = 1 with 100% probability proves the oracle f(x)=x is BALANCED in 1 query.",
         },
+        "checkpoint": {
+            "description": "Verify that the balanced oracle yields outcome '1' on input qubit q0 with >= 95% probability in sampled shots and ~100% ideal probability.",
+            "target_counts_keys": ["1"],
+            "min_probability": 0.95,
+            "check_ideal_counts_qubit_basis": {"1": 1.0},
+            "tolerance": 0.02,
+        },
         "code_snippet": (
             "from qiskit import QuantumCircuit\n"
             "qc = QuantumCircuit(2, 1)\n"
@@ -60,6 +80,8 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "qc.h(0)          # Interference step\n"
             "qc.measure(0, 0)\n"
         ),
+        "supports_optimization": False,
+        "supports_dynamic_feed_forward": False,
         "quiz_slug": "algorithms-mastery",
     },
     {
@@ -76,15 +98,15 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
         ),
         "beginner_explanation": (
             "We prepare 3 input qubits (q0, q1, q2) in equal superposition and 1 ancilla qubit (q3) in |−⟩. "
-            "For every bit equal to 1 in the secret string s = '101' (bits q0 and q2), the oracle applies a CNOT "
-            "into the ancilla q3. Phase kickback flips the phase of those exact qubits, and a final layer of "
-            "Hadamard gates decodes the hidden string directly into the measurement bits!"
+            "Using the asymmetric secret string s = '110' (q0=1, q1=1, q2=0), the oracle applies CNOTs from q0 and q1 "
+            "into the ancilla q3. Phase kickback flips those exact qubits, and a final layer of Hadamard gates "
+            "decodes the hidden string directly into the measurement bits (c0 c1 c2) = '110'!"
         ),
         "math_intuition": (
             "H^{⊗n}|0⟩^{⊗n} ⊗ |−⟩ -> Oracle applies (-1)^{s·x} -> (1/√2^n) Σ_x (-1)^{s·x}|x⟩. "
-            "Applying H^{⊗n} performs the inverse Hadamard transform, yielding |s⟩ = |101⟩ with probability 1.0."
+            "Applying H^{⊗n} performs the inverse Hadamard transform, yielding |s⟩ = |110⟩ (q0-left) with probability 1.0."
         ),
-        "oracle_type": "Hidden bitstring s = '101' (CNOT from q0->q3 and q2->q3)",
+        "oracle_type": "Hidden asymmetric bitstring s = '110' (CNOT from q0->q3 and q1->q3)",
         "circuit_ir": {
             "schema_version": 1,
             "qubits": 4,
@@ -96,7 +118,7 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
                 {"gate": "h", "controls": [], "targets": [2], "parameters": []},
                 {"gate": "h", "controls": [], "targets": [3], "parameters": []},
                 {"gate": "cx", "controls": [0], "targets": [3], "parameters": []},
-                {"gate": "cx", "controls": [2], "targets": [3], "parameters": []},
+                {"gate": "cx", "controls": [1], "targets": [3], "parameters": []},
                 {"gate": "h", "controls": [], "targets": [0], "parameters": []},
                 {"gate": "h", "controls": [], "targets": [1], "parameters": []},
                 {"gate": "h", "controls": [], "targets": [2], "parameters": []},
@@ -108,21 +130,29 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             ],
         },
         "expected_output": {
-            "target_basis": "101",
+            "target_basis": "110",
             "expected_probability": 1.0,
-            "interpretation": "Measuring classical bits (c0 c1 c2) = '101' recovers the exact hidden string s = 101 in 1 query.",
+            "interpretation": "Measuring classical bits (c0 c1 c2) = '110' recovers the exact asymmetric hidden string s = 110 in 1 query (distinguishing it from reversed '011').",
+        },
+        "checkpoint": {
+            "description": "Verify that measuring (c0 c1 c2) recovers exact asymmetric string '110' (not reversed '011') with >= 95% probability.",
+            "target_counts_keys": ["110"],
+            "min_probability": 0.95,
+            "tolerance": 0.02,
         },
         "code_snippet": (
             "from qiskit import QuantumCircuit\n"
             "qc = QuantumCircuit(4, 3)\n"
             "qc.x(3)\n"
             "qc.h(0)\nqc.h(1)\nqc.h(2)\nqc.h(3)\n"
-            "# Oracle for secret string s = 101\n"
+            "# Oracle for asymmetric secret string s = 110 (q0=1, q1=1, q2=0)\n"
             "qc.cx(0, 3)\n"
-            "qc.cx(2, 3)\n"
+            "qc.cx(1, 3)\n"
             "qc.h(0)\nqc.h(1)\nqc.h(2)\n"
             "qc.measure([0, 1, 2], [0, 1, 2])\n"
         ),
+        "supports_optimization": False,
+        "supports_dynamic_feed_forward": False,
         "quiz_slug": "algorithms-mastery",
     },
     {
@@ -177,9 +207,15 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "expected_probability": 1.0,
             "interpretation": "After 1 Grover iteration on 2 qubits, the marked state |11⟩ is amplified from 25% to 100%.",
         },
+        "checkpoint": {
+            "description": "Verify that 1 Grover iteration amplifies marked state |11⟩ to >= 95% probability.",
+            "target_counts_keys": ["11"],
+            "min_probability": 0.95,
+            "tolerance": 0.02,
+        },
         "code_snippet": (
             "from qiskit import QuantumCircuit\n"
-            "qc = QuantumCircuit(2, 2)\n"
+            "qc = QuantumCircuit(2)\n"
             "# 1. Equal superposition\n"
             "qc.h(0)\nqc.h(1)\n"
             "# 2. Oracle marking |11>\n"
@@ -192,6 +228,8 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "qc.h(0)\nqc.h(1)\n"
             "qc.measure_all()\n"
         ),
+        "supports_optimization": False,
+        "supports_dynamic_feed_forward": False,
         "quiz_slug": "algorithms-mastery",
     },
     {
@@ -209,15 +247,15 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "Step 1: Prepare an example state |ψ⟩ = RY(π/3)|0⟩ on q0 (P(0) = cos²(π/6) = 75%, P(1) = sin²(π/6) = 25%). "
             "Step 2: Create a shared entangled Bell pair between q1 (Alice) and q2 (Bob) using H(1) and CX(1,2). "
             "Step 3: Alice entangles q0 with q1 via CX(0,1) and H(0). "
-            "Step 4: By the Principle of Deferred Measurement (mathematically identical to measuring q0, q1 and sending 2 classical bits), "
-            "CX(1,2) and CZ(0,2) reconstruct the exact state |ψ⟩ on Bob's qubit q2!"
+            "Step 4: By the Principle of Deferred Measurement, CX(1,2) and CZ(0,2) reconstruct the exact state |ψ⟩ on Bob's qubit q2 — "
+            "and our checkpoint also cross-verifies dynamic mid-circuit measurement + classical `if_test` feed-forward directly on Qiskit Aer!"
         ),
         "math_intuition": (
             "With |ψ⟩ = cos(π/6)|0⟩ + sin(π/6)|1⟩ on q0, after H(1), CX(1,2), CX(0,1), H(0), CX(1,2), CZ(0,2), "
-            "the 3-qubit state factors cleanly as (|+⟩|+⟩) ⊗ |ψ⟩ (up to Bell basis pairing), so Bob's qubit q2 has "
-            "exact reduced state |ψ⟩ with P(q2=0) = 0.75, P(q2=1) = 0.25, and purity = 1.0."
+            "the 3-qubit state factors cleanly as |+⟩|+⟩ ⊗ |ψ⟩, so Bob's qubit q2 has exact reduced state |ψ⟩ "
+            "with P(q2=0) = 0.75, P(q2=1) = 0.25, Bloch vector (sin(π/3) ≈ 0.866, 0, cos(π/3) = 0.5), and purity = 1.0."
         ),
-        "oracle_type": "Deferred-measurement teleportation of |ψ⟩ = RY(π/3)|0⟩ from q0 to q2",
+        "oracle_type": "Deferred-measurement teleportation of |ψ⟩ = RY(π/3)|0⟩ from q0 to q2 (+ dynamic Aer feed-forward check)",
         "circuit_ir": {
             "schema_version": 1,
             "qubits": 3,
@@ -241,6 +279,12 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
                 "(Bloch vector z = cos(π/3) = 0.5, x = sin(π/3) ≈ 0.866, purity = 1.0)."
             ),
         },
+        "checkpoint": {
+            "description": "Verify Bob's qubit q2 matches P(0) ≈ 0.75 (±0.06 finite-shot tolerance) and cross-check dynamic mid-circuit feed-forward via Qiskit Aer if_test.",
+            "target_counts_keys": ["0"],
+            "expected_p0": 0.75,
+            "tolerance": 0.06,
+        },
         "code_snippet": (
             "from qiskit import QuantumCircuit\n"
             "from math import pi\n"
@@ -258,6 +302,8 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "qc.cz(0, 2)\n"
             "qc.measure(2, 0)\n"
         ),
+        "supports_optimization": False,
+        "supports_dynamic_feed_forward": True,
         "quiz_slug": "algorithms-mastery",
     },
     {
@@ -266,23 +312,23 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
         "difficulty": "Advanced",
         "category": "Variational & Optimization",
         "qubits": 2,
-        "summary": "Tunes a parameterized cost-and-mixer circuit toward optimal solutions of combinatorial problems such as MaxCut.",
+        "summary": "Tunes a parameterized cost-and-mixer circuit with a classical optimizer to maximize the objective of combinatorial problems like MaxCut.",
         "problem_statement": (
             "Given a 2-node graph connected by a single edge (0, 1), partition the vertices into two groups "
-            "to maximize the number of cut edges (MaxCut). The optimal bitstrings are |01⟩ and |10⟩ (nodes in opposite partitions)."
+            "to maximize the number of cut edges (MaxCut). The optimal bitstrings are |01⟩ and |10⟩ (cut value = 1.0)."
         ),
         "beginner_explanation": (
-            "QAOA alternates two layers: (1) a Problem/Cost unitary e^{-i γ H_C} that encodes the graph edges using CNOT-RZ-CNOT, "
-            "and (2) a Mixer unitary e^{-i β H_B} using RX rotations that lets probability flow between candidate bitstrings. "
-            "At the optimal depth-1 angles (γ = π/2, β = π/8), destructive interference eliminates the non-cut states |00⟩ and |11⟩, "
-            "concentrating 100% of the probability onto the optimal MaxCut answers |01⟩ (50%) and |10⟩ (50%)!"
+            "QAOA alternates a Problem/Cost unitary e^{-i γ H_C} (CNOT-RZ-CNOT) and a Mixer unitary e^{-i β H_B} (RX rotations), "
+            "while a classical optimizer (SciPy COBYLA) tunes (γ, β) to maximize the expected cut value ⟨H_C⟩. "
+            "At the optimal depth-1 angles (γ = π/2, β = π/8), destructive interference eliminates |00⟩ and |11⟩, "
+            "concentrating 100% of probability onto the optimal MaxCut answers |01⟩ (50%) and |10⟩ (50%)!"
         ),
         "math_intuition": (
             "Cost Hamiltonian H_C = (I − Z₀Z₁)/2; cost unitary U_C(γ) = CX(0,1) · RZ(−γ, 1) · CX(0,1) (up to global phase) "
             "with γ = π/2 applies phase e^{+iπ/4} to |00⟩,|11⟩ and e^{−iπ/4} to |01⟩,|10⟩. "
-            "Mixer U_B(β) = RX(2β)⊗RX(2β) at β = π/8 (RX(π/4)) interferes |00⟩,|11⟩ to 0 and maps the state to (|01⟩ + |10⟩)/√2, giving exact MaxCut probability 1.0."
+            "Mixer U_B(β) = RX(2β)⊗RX(2β) at β = π/8 (RX(π/4)) yields ⟨H_C⟩ = 1.0 on (|01⟩ + |10⟩)/√2."
         ),
-        "oracle_type": "Depth p=1 QAOA for 2-node MaxCut at optimal parameters γ=π/2, β=π/8",
+        "oracle_type": "Depth p=1 QAOA for 2-node MaxCut with live SciPy COBYLA optimization",
         "circuit_ir": {
             "schema_version": 1,
             "qubits": 2,
@@ -304,12 +350,18 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
         "expected_output": {
             "target_basis": "01 / 10",
             "expected_probability": 1.0,
-            "interpretation": "Combined probability of optimal MaxCut solutions |01⟩ (50%) + |10⟩ (50%) reaches 100%, with 0% on non-cut states |00⟩ and |11⟩.",
+            "interpretation": "Combined probability of optimal MaxCut solutions |01⟩ (50%) + |10⟩ (50%) reaches 100%, with expected cut value ⟨H_C⟩ = 1.0.",
+        },
+        "checkpoint": {
+            "description": "Verify that combined optimal MaxCut outcome probability P(01) + P(10) >= 0.95 (⟨H_C⟩ ≈ 1.0).",
+            "target_counts_keys": ["01", "10"],
+            "min_probability": 0.95,
+            "tolerance": 0.02,
         },
         "code_snippet": (
             "from qiskit import QuantumCircuit\n"
             "from math import pi\n"
-            "qc = QuantumCircuit(2, 2)\n"
+            "qc = QuantumCircuit(2)\n"
             "# 1. Equal superposition\n"
             "qc.h(0)\nqc.h(1)\n"
             "# 2. Cost layer U_C(gamma = pi/2) for edge (0,1)\n"
@@ -321,30 +373,33 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "qc.rx(pi / 4, 1)\n"
             "qc.measure_all()\n"
         ),
+        "supports_optimization": True,
+        "supports_dynamic_feed_forward": False,
         "quiz_slug": "algorithms-mastery",
     },
     {
         "slug": "vqe",
         "title": "VQE (Variational Quantum Eigensolver)",
         "difficulty": "Advanced",
-        "category": "Quantum Chemistry & Variational",
+        "category": "Variational & Eigenvalue Estimation",
         "qubits": 2,
-        "summary": "Uses a parameterized quantum ansatz to prepare molecular ground states and estimate the lowest energy eigenvalue of a Hamiltonian.",
+        "summary": "Uses a parameterized quantum ansatz and classical optimizer to minimize the expectation value ⟨ψ(θ)|H|ψ(θ)⟩ of a didactic 2-qubit Hamiltonian.",
         "problem_statement": (
-            "Find the lowest-energy (ground) state of a 2-qubit molecular Hamiltonian (such as the reduced H₂ molecule in the STO-3G basis), "
-            "whose ground state is an entangled superposition of the Hartree-Fock state |01⟩ and the doubly excited state |10⟩."
+            "Find the lowest-energy (ground) state of the didactic 2-qubit Hamiltonian H = Z₀Z₁ − X₀X₁ "
+            "(exact minimum eigenvalue E₀ = −2.0, corresponding to the entangled eigenstate (|01⟩ + |10⟩)/√2). "
+            "Note: This is a minimal educational toy Hamiltonian rather than a full ab initio STO-3G molecular simulation."
         ),
         "beginner_explanation": (
-            "VQE pairs a quantum circuit (ansatz) with a classical optimizer: the quantum computer prepares a trial state |ψ(θ)⟩ "
-            "and measures its energy ⟨ψ(θ)|H|ψ(θ)⟩, while the classical loop adjusts θ to minimize energy. "
-            "Here we execute the optimized 2-qubit singlet-like ansatz at θ = π/2: X(1) prepares |01⟩, RY(π/2) rotates q0, "
-            "and CNOT(0,1) entangles the pair into (|01⟩ + |10⟩)/√2 — capturing electron correlation in the ground state!"
+            "VQE pairs a quantum circuit (ansatz) with a classical optimizer (SciPy COBYLA): the quantum circuit prepares "
+            "|ψ(θ)⟩ = CX(0,1)·(RY(θ)⊗X)|00⟩ = cos(θ/2)|01⟩ + sin(θ/2)|10⟩ and evaluates ⟨Z₀Z₁⟩ − ⟨X₀X₁⟩, while the classical optimizer "
+            "updates θ to minimize the energy. Near θ* = π/2, the energy converges from 0 or −1 down to the exact ground energy E₀ = −2.0!"
         ),
         "math_intuition": (
-            "Ansatz |ψ(θ)⟩ = CX(0,1) · (RY(θ) ⊗ X)|00⟩ = cos(θ/2)|01⟩ + sin(θ/2)|10⟩. "
-            "At θ = π/2, |ψ(π/2)⟩ = (|01⟩ + |10⟩)/√2 has ⟨Z₀Z₁⟩ = −1.0 and ⟨X₀X₁⟩ = +1.0, achieving the minimum eigenvalue of H = Z₀Z₁ − X₀X₁ (E_min = −2.0)."
+            "H = Z₀Z₁ − X₀X₁. For |ψ(θ)⟩ = cos(θ/2)|01⟩ + sin(θ/2)|10⟩: "
+            "⟨Z₀Z₁⟩ = −1 for all θ, and ⟨X₀X₁⟩ = sin(θ), so E(θ) = −1 − sin(θ). "
+            "The minimum occurs at θ = π/2 with E(π/2) = −2.0 and exact state (|01⟩ + |10⟩)/√2 (Bloch radius = 0.0)."
         ),
-        "oracle_type": "2-qubit VQE correlated ansatz at optimal angle θ = π/2",
+        "oracle_type": "Didactic 2-qubit Hamiltonian H = Z₀Z₁ − X₀X₁ with live SciPy optimization",
         "circuit_ir": {
             "schema_version": 1,
             "qubits": 2,
@@ -362,12 +417,20 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
         "expected_output": {
             "target_basis": "01 / 10",
             "expected_probability": 1.0,
-            "interpretation": "Prepares the entangled variational ground state (|01⟩ + |10⟩)/√2 (50% |01⟩, 50% |10⟩, Bloch radius = 0.0) minimizing H = Z₀Z₁ − X₀X₁.",
+            "interpretation": "Prepares the entangled ground state (|01⟩ + |10⟩)/√2 with exact energy ⟨H⟩ = −2.0 (⟨Z₀Z₁⟩ = −1.0, ⟨X₀X₁⟩ = +1.0, Bloch radius = 0.0).",
+        },
+        "checkpoint": {
+            "description": "Verify both outcome probabilities P(01)+P(10) >= 0.95 AND phase-sensitive fidelity >= 0.99 with (|01⟩ + |10⟩)/√2 (so ⟨H⟩ = −2.0, not excited 0.0).",
+            "target_counts_keys": ["01", "10"],
+            "min_probability": 0.95,
+            "target_statevector_q0_left": [0, 1 / math.sqrt(2), 1 / math.sqrt(2), 0],
+            "min_fidelity": 0.99,
+            "tolerance": 0.02,
         },
         "code_snippet": (
             "from qiskit import QuantumCircuit\n"
             "from math import pi\n"
-            "qc = QuantumCircuit(2, 2)\n"
+            "qc = QuantumCircuit(2)\n"
             "# 1. Prepare reference state |01>\n"
             "qc.x(1)\n"
             "# 2. Variational rotation RY(theta = pi/2) + entangler\n"
@@ -375,6 +438,8 @@ ALGORITHMS_CATALOG: List[Dict[str, Any]] = [
             "qc.cx(0, 1)\n"
             "qc.measure_all()\n"
         ),
+        "supports_optimization": True,
+        "supports_dynamic_feed_forward": False,
         "quiz_slug": "algorithms-mastery",
     },
 ]
@@ -385,3 +450,228 @@ def get_algorithm_by_slug(slug: str) -> Dict[str, Any] | None:
         if alg["slug"] == slug:
             return alg
     return None
+
+
+def optimize_qaoa_maxcut(
+    initial_gamma: float = 0.35,
+    initial_beta: float = 0.30,
+    max_iter: int = 40,
+) -> Dict[str, Any]:
+    """Run a real SciPy COBYLA classical optimization loop over depth p=1 QAOA for 2-node MaxCut."""
+    cost_op = SparsePauliOp.from_list([("II", 0.5), ("ZZ", -0.5)])
+    history: List[Dict[str, float]] = []
+
+    def _build_ir(gamma: float, beta: float) -> CircuitIR:
+        return CircuitIR(
+            schema_version=1,
+            qubits=2,
+            classical_bits=2,
+            operations=[
+                {"gate": "h", "controls": [], "targets": [0], "parameters": []},
+                {"gate": "h", "controls": [], "targets": [1], "parameters": []},
+                {"gate": "cx", "controls": [0], "targets": [1], "parameters": []},
+                {"gate": "rz", "controls": [], "targets": [1], "parameters": [round(-float(gamma), 6)]},
+                {"gate": "cx", "controls": [0], "targets": [1], "parameters": []},
+                {"gate": "rx", "controls": [], "targets": [0], "parameters": [round(2.0 * float(beta), 6)]},
+                {"gate": "rx", "controls": [], "targets": [1], "parameters": [round(2.0 * float(beta), 6)]},
+            ],
+            measurements=[
+                {"qubit": 0, "classical_bit": 0},
+                {"qubit": 1, "classical_bit": 1},
+            ],
+        )
+
+    def _objective(params: np.ndarray) -> float:
+        gamma, beta = float(params[0]), float(params[1])
+        qc = QuantumCircuit(2)
+        qc.h(0)
+        qc.h(1)
+        qc.cx(0, 1)
+        qc.rz(-gamma, 1)
+        qc.cx(0, 1)
+        qc.rx(2.0 * beta, 0)
+        qc.rx(2.0 * beta, 1)
+        sv = Statevector.from_instruction(qc)
+        expected_cut = float(np.real(sv.expectation_value(cost_op)))
+        history.append(
+            {
+                "iteration": len(history) + 1,
+                "gamma": round(gamma, 5),
+                "beta": round(beta, 5),
+                "value": round(expected_cut, 6),
+            }
+        )
+        return -expected_cut  # Minimize negative cut value to maximize MaxCut
+
+    with acquire_simulation_slot(timeout=2.0):
+        res = minimize(
+            _objective,
+            x0=np.array([initial_gamma, initial_beta], dtype=float),
+            method="COBYLA",
+            options={"maxiter": max(5, min(max_iter, 100)), "rhobeg": 0.4},
+        )
+    opt_gamma, opt_beta = float(res.x[0]), float(res.x[1])
+    opt_ir = _build_ir(opt_gamma, opt_beta)
+    final_cut = float(-res.fun)
+    return {
+        "algorithm": "qaoa",
+        "problem": "2-Node MaxCut (edge 0–1)",
+        "hamiltonian": "H_C = 0.5·(I − Z₀Z₁)",
+        "optimizer": "scipy.optimize.minimize (COBYLA)",
+        "objective_name": "Expected Cut Value ⟨H_C⟩ (maximize to 1.0)",
+        "initial_parameters": {"gamma": round(initial_gamma, 5), "beta": round(initial_beta, 5)},
+        "optimal_parameters": {"gamma": round(opt_gamma, 5), "beta": round(opt_beta, 5)},
+        "initial_value": history[0]["value"] if history else 0.0,
+        "optimal_value": round(final_cut, 6),
+        "exact_optimum": 1.0,
+        "iterations": len(history),
+        "converged": bool(res.success or final_cut > 0.98),
+        "history": history,
+        "optimized_circuit_ir": opt_ir.model_dump(),
+    }
+
+
+def optimize_vqe_didactic(
+    initial_theta: float = 0.2,
+    max_iter: int = 40,
+) -> Dict[str, Any]:
+    """Run a real SciPy COBYLA classical optimization loop for didactic VQE H = Z₀Z₁ − X₀X₁."""
+    zz_op = SparsePauliOp.from_list([("ZZ", 1.0)])
+    xx_op = SparsePauliOp.from_list([("XX", 1.0)])
+    h_op = SparsePauliOp.from_list([("ZZ", 1.0), ("XX", -1.0)])
+    history: List[Dict[str, float]] = []
+
+    def _build_ir(theta: float) -> CircuitIR:
+        return CircuitIR(
+            schema_version=1,
+            qubits=2,
+            classical_bits=2,
+            operations=[
+                {"gate": "x", "controls": [], "targets": [1], "parameters": []},
+                {"gate": "ry", "controls": [], "targets": [0], "parameters": [round(float(theta), 6)]},
+                {"gate": "cx", "controls": [0], "targets": [1], "parameters": []},
+            ],
+            measurements=[
+                {"qubit": 0, "classical_bit": 0},
+                {"qubit": 1, "classical_bit": 1},
+            ],
+        )
+
+    def _energy(params: np.ndarray) -> float:
+        theta = float(params[0])
+        qc = QuantumCircuit(2)
+        qc.x(1)
+        qc.ry(theta, 0)
+        qc.cx(0, 1)
+        sv = Statevector.from_instruction(qc)
+        e = float(np.real(sv.expectation_value(h_op)))
+        zz = float(np.real(sv.expectation_value(zz_op)))
+        xx = float(np.real(sv.expectation_value(xx_op)))
+        history.append(
+            {
+                "iteration": len(history) + 1,
+                "theta": round(theta, 5),
+                "zz": round(zz, 6),
+                "xx": round(xx, 6),
+                "value": round(e, 6),
+            }
+        )
+        return e
+
+    with acquire_simulation_slot(timeout=2.0):
+        res = minimize(
+            _energy,
+            x0=np.array([initial_theta], dtype=float),
+            method="COBYLA",
+            options={"maxiter": max(5, min(max_iter, 100)), "rhobeg": 0.5},
+        )
+        opt_theta = float(res.x[0])
+        qc_opt = QuantumCircuit(2)
+        qc_opt.x(1)
+        qc_opt.ry(opt_theta, 0)
+        qc_opt.cx(0, 1)
+        sv_opt = Statevector.from_instruction(qc_opt)
+        opt_zz = float(np.real(sv_opt.expectation_value(zz_op)))
+        opt_xx = float(np.real(sv_opt.expectation_value(xx_op)))
+        opt_e = float(np.real(sv_opt.expectation_value(h_op)))
+    opt_ir = _build_ir(opt_theta)
+    target_sv = [0, 1 / math.sqrt(2), 1 / math.sqrt(2), 0]
+    fidelity = compute_statevector_fidelity(opt_ir, target_sv)
+    return {
+        "algorithm": "vqe",
+        "problem": "Didactic 2-Qubit Hamiltonian Ground State (not full STO-3G H₂)",
+        "hamiltonian": "H = Z₀Z₁ − X₀X₁",
+        "optimizer": "scipy.optimize.minimize (COBYLA)",
+        "objective_name": "Energy Expectation Value ⟨H⟩ (minimize to −2.0)",
+        "initial_parameters": {"theta": round(initial_theta, 5)},
+        "optimal_parameters": {"theta": round(opt_theta, 5)},
+        "initial_value": history[0]["value"] if history else 0.0,
+        "optimal_value": round(opt_e, 6),
+        "exact_optimum": -2.0,
+        "ground_state_fidelity": round(fidelity, 6),
+        "expectation_breakdown": {
+            "zz": round(opt_zz, 6),
+            "xx": round(opt_xx, 6),
+        },
+        "iterations": len(history),
+        "converged": bool(res.success or float(res.fun) < -1.98),
+        "history": history,
+        "optimized_circuit_ir": opt_ir.model_dump(),
+    }
+
+
+def verify_algorithm_checkpoint(slug: str, shots: int = 1024, seed: int = 42) -> Dict[str, Any]:
+    """Execute the algorithm circuit on Qiskit Aer and grade it against its checkpoint criteria."""
+    alg = get_algorithm_by_slug(slug)
+    if not alg:
+        raise ValueError(f"Unknown algorithm: {slug}")
+    ir = CircuitIR.model_validate(alg["circuit_ir"])
+    sim = run_simulation(ir=ir, shots=shots, seed=seed, include_steps=False)
+    cp = alg["checkpoint"]
+    counts = sim["counts"]
+    total_shots = sim["shots"]
+    details: List[str] = []
+    passed = True
+
+    if "expected_p0" in cp:
+        obs_p0 = counts.get("0", 0) / total_shots
+        err = abs(obs_p0 - cp["expected_p0"])
+        if err > cp["tolerance"]:
+            passed = False
+        details.append(f"Bob q2 P(0): observed {obs_p0:.3f} vs expected {cp['expected_p0']:.3f} (|err|={err:.3f})")
+    else:
+        matched_shots = sum(counts.get(k, 0) for k in cp["target_counts_keys"])
+        matched_prob = matched_shots / total_shots
+        if matched_prob < cp["min_probability"]:
+            passed = False
+        details.append(
+            f"Target outcome(s) {cp['target_counts_keys']}: {matched_shots}/{total_shots} shots ({matched_prob*100:.1f}%, required >= {cp['min_probability']*100:.0f}%)"
+        )
+
+    fidelity: Optional[float] = None
+    if "target_statevector_q0_left" in cp:
+        fidelity = compute_statevector_fidelity(ir, cp["target_statevector_q0_left"])
+        if fidelity < cp["min_fidelity"]:
+            passed = False
+        details.append(
+            f"Phase-sensitive statevector fidelity: {fidelity:.4f} (required >= {cp['min_fidelity']:.2f})"
+        )
+
+    dynamic_check: Optional[Dict[str, Any]] = None
+    if alg.get("supports_dynamic_feed_forward"):
+        dynamic_check = verify_teleportation_mid_circuit_aer(theta=math.pi / 3, shots=shots, seed=seed)
+        if dynamic_check["abs_error"] > 0.08 or dynamic_check["uncompute_p0"] < 0.99:
+            passed = False
+        details.append(
+            f"Dynamic mid-circuit feed-forward (Aer if_test): Bob P(0)={dynamic_check['observed_p0']:.3f} vs expected {dynamic_check['expected_p0']:.3f}; uncompute P(0)={dynamic_check['uncompute_p0']:.3f} (verifies both X and Z corrections)"
+        )
+
+    return {
+        "algorithm_slug": slug,
+        "passed": passed,
+        "checkpoint_description": cp["description"],
+        "checks": details,
+        "fidelity": round(fidelity, 6) if fidelity is not None else None,
+        "dynamic_feed_forward_check": dynamic_check,
+        "simulation": sim,
+    }

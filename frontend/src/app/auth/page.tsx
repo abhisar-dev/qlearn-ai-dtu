@@ -99,10 +99,11 @@ export default function AuthPage() {
               type="password"
               required
               minLength={8}
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
-              placeholder="Minimum 8 characters"
+              placeholder="8–72 characters"
             />
           </div>
 

@@ -2,7 +2,7 @@
 
 Verifies exact statevector amplitudes, normalization, global phase equivalence,
 Bloch sphere partial-trace vectors, Qiskit Aer finite-shot statistics,
-qubit-ordering conventions, invalid circuit rejection, and all 4 algorithms.
+qubit-ordering conventions, invalid circuit rejection, and all 6 algorithms.
 """
 
 import math
@@ -226,12 +226,13 @@ def test_K1_deutsch_jozsa_balanced_and_constant():
 
 
 def test_K2_bernstein_vazirani_hidden_string():
-    """Test K2: Bernstein-Vazirani recovers exact secret string s = '101' in 1 query."""
+    """Test K2: Bernstein-Vazirani recovers exact asymmetric secret string s = '110' in 1 query."""
     alg = get_algorithm_by_slug("bernstein-vazirani")
     assert alg is not None
     ir = CircuitIR.model_validate(alg["circuit_ir"])
     res = run_simulation(ir, shots=512, seed=42)
-    assert res["counts"] == {"101": 512}
+    assert res["counts"] == {"110": 512}
+    assert res["counts"] != {"011": 512}
 
 
 def test_K3_grover_2qubit_search():

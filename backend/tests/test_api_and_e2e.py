@@ -111,7 +111,7 @@ def test_journey_2_circuit_lab_sim_mentor_and_saved_circuits(client):
     qt_body = qt_resp.json()
     assert qt_body["grounded_on_simulation"] is True
     assert qt_body["mode"] == "offline_grounded"
-    assert "entangled" in qt_body["answer"].lower()
+    assert "entanglement" in qt_body["answer"].lower()
 
     # 3. Save circuit
     save_resp = client.post(

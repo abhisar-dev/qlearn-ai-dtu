@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Play, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
-import { api, getStoredToken } from "@/lib/api";
-import type { CircuitIR, GateName, GateOperation, SimulationResult } from "@/lib/types";
-import SimulationResults from "@/components/SimulationResults";
+import { Download, Play, Plus, RotateCcw, Save, SkipBack, SkipForward, Trash2, Upload } from "lucide-react";
+import { api, getStoredUser } from "@/lib/api";
+import type { CircuitIR, GateName, GateOperation, MeasurementOperation, SimulationResult } from "@/lib/types";
+import SimulationResults, { BlochSphereMini } from "@/components/SimulationResults";
 import MentorDrawer from "@/components/MentorDrawer";
 
 const GATES: { name: GateName; label: string; kind: "single" | "rotation" | "controlled" | "swap" }[] = [
@@ -23,6 +23,8 @@ const GATES: { name: GateName; label: string; kind: "single" | "rotation" | "con
   { name: "swap", label: "SWAP", kind: "swap" },
 ];
 
+const VALID_GATE_NAMES = new Set<string>(GATES.map((g) => g.name));
+
 const DEFAULT_BELL_IR: CircuitIR = {
   schema_version: 1,
   qubits: 2,
@@ -37,12 +39,70 @@ const DEFAULT_BELL_IR: CircuitIR = {
   ],
 };
 
+function validateLoadedIR(raw: unknown): CircuitIR | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Partial<CircuitIR>;
+  if (obj.schema_version !== 1) return null;
+  if (typeof obj.qubits !== "number" || !Number.isInteger(obj.qubits) || obj.qubits < 1 || obj.qubits > 8) {
+    return null;
+  }
+  if (!Array.isArray(obj.operations) || obj.operations.length > 128) return null;
+  for (const op of obj.operations) {
+    if (!op || typeof op !== "object" || !VALID_GATE_NAMES.has(op.gate)) return null;
+    if (!Array.isArray(op.targets) || !Array.isArray(op.controls) || !Array.isArray(op.parameters)) return null;
+    if (op.targets.length > 2 || op.controls.length > 2 || op.parameters.length > 4) return null;
+    if ([...op.targets, ...op.controls].some((q) => typeof q !== "number" || !Number.isInteger(q) || q < 0 || q >= obj.qubits!)) {
+      return null;
+    }
+    if (op.controls.length === 1 && op.targets.length === 1 && op.controls[0] === op.targets[0]) return null;
+    if (op.parameters.some((p) => typeof p !== "number" || !Number.isFinite(p) || Math.abs(p) > 1e6)) return null;
+  }
+  const seenC = new Set<number>();
+  const seenQ = new Set<number>();
+  const rawMeas = Array.isArray(obj.measurements) ? obj.measurements.slice(0, 8) : [];
+  const measurements: MeasurementOperation[] = rawMeas.filter((m): m is MeasurementOperation => {
+    if (
+      !m ||
+      typeof m.qubit !== "number" ||
+      !Number.isInteger(m.qubit) ||
+      typeof m.classical_bit !== "number" ||
+      !Number.isInteger(m.classical_bit) ||
+      m.qubit < 0 ||
+      m.qubit >= obj.qubits! ||
+      m.classical_bit < 0 ||
+      m.classical_bit >= 8 ||
+      seenC.has(m.classical_bit) ||
+      seenQ.has(m.qubit)
+    ) {
+      return false;
+    }
+    seenC.add(m.classical_bit);
+    seenQ.add(m.qubit);
+    return true;
+  });
+  const classical_bits =
+    typeof obj.classical_bits === "number" && Number.isInteger(obj.classical_bits) && obj.classical_bits >= 0
+      ? obj.classical_bits
+      : measurements.length;
+
+  return {
+    schema_version: 1,
+    qubits: obj.qubits,
+    classical_bits,
+    operations: obj.operations as GateOperation[],
+    measurements,
+  };
+}
+
 function CircuitLabContent() {
   const searchParams = useSearchParams();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [qubits, setQubits] = useState(2);
   const [operations, setOperations] = useState<GateOperation[]>(DEFAULT_BELL_IR.operations);
+  const [customMeasurements, setCustomMeasurements] = useState<MeasurementOperation[] | null>(null);
   const [measureAll, setMeasureAll] = useState(true);
   const [shots, setShots] = useState(1024);
+  const [autoSimulate, setAutoSimulate] = useState(false);
 
   // Gate builder controls
   const [selectedGate, setSelectedGate] = useState<GateName>("h");
@@ -51,87 +111,132 @@ function CircuitLabContent() {
   const [secondTarget, setSecondTarget] = useState(1);
   const [theta, setTheta] = useState("1.5708");
 
-  // Simulation & Save states
+  // Simulation, step playback & save states
   const [running, setRunning] = useState(false);
   const [simId, setSimId] = useState<string | undefined>(undefined);
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
+  const [staleCircuit, setStaleCircuit] = useState(false);
+  const [stepIdx, setStepIdx] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [saveName, setSaveName] = useState("");
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [draggedGate, setDraggedGate] = useState<GateName | null>(null);
+
+  const markModified = () => {
+    if (simResult) {
+      setStaleCircuit(true);
+    }
+  };
 
   useEffect(() => {
     const raw = searchParams.get("load");
     if (raw) {
       try {
-        const parsed = JSON.parse(raw) as CircuitIR;
-        if (parsed && parsed.qubits >= 1 && parsed.qubits <= 8) {
-          setQubits(parsed.qubits);
-          setOperations(parsed.operations || []);
-          setMeasureAll((parsed.measurements || []).length > 0);
+        const validated = validateLoadedIR(JSON.parse(raw));
+        if (validated) {
+          setQubits(validated.qubits);
+          setOperations(validated.operations);
+          if (validated.measurements.length > 0 && validated.measurements.length < validated.qubits) {
+            setCustomMeasurements(validated.measurements);
+            setMeasureAll(false);
+          } else {
+            setCustomMeasurements(null);
+            setMeasureAll(validated.measurements.length > 0);
+          }
+          setSimId(undefined);
+          setSimResult(null);
+          setStaleCircuit(false);
+        } else {
+          setError("Ignored invalid circuit JSON passed in ?load= parameter.");
         }
       } catch {
-        // ignore invalid query param
+        setError("Could not parse circuit JSON passed in ?load= parameter.");
       }
     }
   }, [searchParams]);
 
+  const activeMeasurements: MeasurementOperation[] = customMeasurements
+    ? customMeasurements
+    : measureAll
+    ? Array.from({ length: qubits }, (_, i) => ({ qubit: i, classical_bit: i }))
+    : [];
+
+  const activeCbits = customMeasurements
+    ? Math.max(0, ...customMeasurements.map((m) => m.classical_bit + 1))
+    : measureAll
+    ? qubits
+    : 0;
+
   const currentIR: CircuitIR = {
     schema_version: 1,
     qubits,
-    classical_bits: measureAll ? qubits : 0,
+    classical_bits: activeCbits,
     operations,
-    measurements: measureAll
-      ? Array.from({ length: qubits }, (_, i) => ({ qubit: i, classical_bit: i }))
-      : [],
+    measurements: activeMeasurements,
   };
 
   const gateMeta = GATES.find((g) => g.name === selectedGate) || GATES[0];
 
-  const handleAddGate = () => {
+  const appendGateOp = (gateName: GateName, tgt: number, ctrl?: number, tgt2?: number) => {
     setError(null);
+    const meta = GATES.find((g) => g.name === gateName) || GATES[0];
     let op: GateOperation;
-    if (gateMeta.kind === "single") {
-      op = { gate: selectedGate, controls: [], targets: [targetQubit], parameters: [] };
-    } else if (gateMeta.kind === "rotation") {
+    if (meta.kind === "single") {
+      op = { gate: gateName, controls: [], targets: [tgt], parameters: [] };
+    } else if (meta.kind === "rotation") {
       const val = Number(theta);
       if (!Number.isFinite(val)) {
         setError("Rotation angle θ must be a valid finite number (in radians).");
         return;
       }
-      op = { gate: selectedGate, controls: [], targets: [targetQubit], parameters: [val] };
-    } else if (gateMeta.kind === "controlled") {
-      if (controlQubit === targetQubit) {
-        setError("Control and target qubits must be different.");
+      op = { gate: gateName, controls: [], targets: [tgt], parameters: [val] };
+    } else if (meta.kind === "controlled") {
+      const c = ctrl !== undefined ? ctrl : controlQubit === tgt ? (tgt === 0 ? Math.min(1, qubits - 1) : 0) : controlQubit;
+      if (c === tgt) {
+        setError("Need at least 2 qubits with distinct control and target.");
         return;
       }
-      op = { gate: selectedGate, controls: [controlQubit], targets: [targetQubit], parameters: [] };
+      op = { gate: gateName, controls: [c], targets: [tgt], parameters: [] };
     } else {
-      if (targetQubit === secondTarget) {
+      const s2 = tgt2 !== undefined ? tgt2 : secondTarget === tgt ? (tgt === 0 ? Math.min(1, qubits - 1) : 0) : secondTarget;
+      if (tgt === s2) {
         setError("SWAP requires two distinct qubits.");
         return;
       }
-      op = { gate: "swap", controls: [], targets: [targetQubit, secondTarget], parameters: [] };
+      op = { gate: "swap", controls: [], targets: [tgt, s2], parameters: [] };
     }
     setOperations((prev) => [...prev, op]);
+    markModified();
+  };
+
+  const handleRemoveOp = (idx: number) => {
+    setOperations((prev) => prev.filter((_, i) => i !== idx));
+    markModified();
   };
 
   const handleQubitCountChange = (n: number) => {
     setQubits(n);
-    setOperations((prev) =>
-      prev.filter((op) => [...op.controls, ...op.targets].every((q) => q < n))
-    );
+    setCustomMeasurements(null);
+    setOperations((prev) => prev.filter((op) => [...op.controls, ...op.targets].every((q) => q < n)));
     if (targetQubit >= n) setTargetQubit(0);
     if (controlQubit >= n) setControlQubit(0);
     if (secondTarget >= n) setSecondTarget(Math.max(0, n - 1));
+    setSimId(undefined);
+    setSimResult(null);
+    setStaleCircuit(false);
   };
 
-  const handleRunSimulation = async () => {
+  const handleRunSimulation = async (irOverride?: CircuitIR) => {
     setRunning(true);
     setError(null);
     try {
-      const res = await api.simulate(currentIR, shots);
+      const irToRun = irOverride || currentIR;
+      const res = await api.simulate(irToRun, shots, undefined, true);
       setSimId(res.simulation_id);
       setSimResult(res.result);
+      setStaleCircuit(false);
+      const lastStep = res.result.steps ? res.result.steps.length - 1 : 0;
+      setStepIdx(lastStep);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Simulation failed.");
     } finally {
@@ -139,8 +244,18 @@ function CircuitLabContent() {
     }
   };
 
+  // Optional auto-simulate on edit (off by default for low-bandwidth devices)
+  useEffect(() => {
+    if (!autoSimulate) return;
+    const t = setTimeout(() => {
+      handleRunSimulation(currentIR);
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSimulate, qubits, operations, measureAll, customMeasurements, shots]);
+
   const handleSaveCircuit = async () => {
-    if (!getStoredToken()) {
+    if (!getStoredUser()) {
       setSaveStatus("Please sign in first to save circuits to your account.");
       return;
     }
@@ -162,13 +277,63 @@ function CircuitLabContent() {
     }
   };
 
+  const handleExportIR = () => {
+    const blob = new Blob([JSON.stringify(currentIR, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `qlearn-circuit-${qubits}q.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportIR = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 256 * 1024) {
+      setError("Circuit JSON file exceeds maximum size (256 KB).");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const validated = validateLoadedIR(JSON.parse(String(reader.result)));
+        if (!validated) {
+          setError("Invalid Circuit IR v1 JSON file.");
+          return;
+        }
+        setQubits(validated.qubits);
+        setOperations(validated.operations);
+        if (validated.measurements.length > 0 && validated.measurements.length < validated.qubits) {
+          setCustomMeasurements(validated.measurements);
+          setMeasureAll(false);
+        } else {
+          setCustomMeasurements(null);
+          setMeasureAll(validated.measurements.length > 0);
+        }
+        setSimId(undefined);
+        setSimResult(null);
+        setStaleCircuit(false);
+        setError(null);
+      } catch {
+        setError("Could not read JSON file.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const steps = simResult?.steps;
+  const activeStep = steps && steps[stepIdx] ? steps[stepIdx] : null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-white">Quantum Circuit Lab</h1>
           <p className="mt-1 text-sm text-slate-400">
-            Build circuits up to 8 qubits with 12 verified gates and execute them live on Qiskit Aer.
+            Drag gates onto qubit wires (or use controls below), build up to 8 qubits with 12 verified gates, step gate-by-gate, and execute live on Qiskit Aer.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -176,29 +341,84 @@ function CircuitLabContent() {
             onClick={() => {
               setQubits(2);
               setOperations(DEFAULT_BELL_IR.operations);
+              setCustomMeasurements(null);
               setMeasureAll(true);
+              setSimId(undefined);
+              setSimResult(null);
+              setStaleCircuit(false);
             }}
             className="rounded-xl border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-cyan-400/50"
           >
-            Load Bell Preset
+            Bell Preset
           </button>
           <button
             onClick={() => {
               setOperations([]);
+              setCustomMeasurements(null);
+              setSimId(undefined);
               setSimResult(null);
+              setStaleCircuit(false);
             }}
             className="inline-flex items-center gap-1 rounded-xl border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-rose-400/50"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Clear
           </button>
           <button
-            onClick={handleRunSimulation}
+            onClick={handleExportIR}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-cyan-400/50"
+          >
+            <Download className="h-3.5 w-3.5" /> Export IR
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-cyan-400/50"
+          >
+            <Upload className="h-3.5 w-3.5" /> Import IR
+          </button>
+          <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportIR} />
+          <button
+            onClick={() => handleRunSimulation()}
             disabled={running}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
-            {running ? "Simulating on Qiskit Aer..." : "Run Simulation"}
+            {running ? "Simulating..." : "Run Simulation"}
           </button>
+        </div>
+      </div>
+
+      {/* Draggable Gate Palette */}
+      <div className="quantum-card p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span>
+            <strong className="text-slate-200">Drag & Drop Palette:</strong> Drag any gate chip directly onto a qubit wire below (or select & click Add Gate).
+          </span>
+          <label className="flex items-center gap-1.5 text-cyan-300">
+            <input type="checkbox" checked={autoSimulate} onChange={(e) => setAutoSimulate(e.target.checked)} />
+            Auto-simulate on edit
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {GATES.map((g) => (
+            <button
+              key={g.name}
+              type="button"
+              draggable
+              onDragStart={(e) => {
+                setDraggedGate(g.name);
+                e.dataTransfer.setData("text/plain", g.name);
+              }}
+              onDragEnd={() => setDraggedGate(null)}
+              onClick={() => setSelectedGate(g.name)}
+              className={`cursor-grab rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition active:cursor-grabbing ${
+                selectedGate === g.name
+                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
+                  : "border-slate-700 bg-[#080f24] text-slate-200 hover:border-indigo-400"
+              }`}
+            >
+              {g.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -218,7 +438,7 @@ function CircuitLabContent() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-300">Select Gate</label>
+          <label className="mb-1 block text-xs font-medium text-slate-300">Selected Gate</label>
           <select
             value={selectedGate}
             onChange={(e) => setSelectedGate(e.target.value as GateName)}
@@ -287,7 +507,7 @@ function CircuitLabContent() {
 
         <div className="flex items-end gap-2">
           <button
-            onClick={handleAddGate}
+            onClick={() => appendGateOp(selectedGate, targetQubit)}
             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
           >
             <Plus className="h-3.5 w-3.5" /> Add Gate
@@ -306,59 +526,117 @@ function CircuitLabContent() {
       </div>
 
       {error && <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
+      {staleCircuit && (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+          Circuit modified since last run. Click <strong>Run Simulation</strong> so visual outputs and QT reflect your latest gates.
+        </p>
+      )}
 
-      {/* Interactive Circuit Wire Diagram */}
+      {/* Interactive Circuit Wire Diagram with Multi-Qubit Vertical Connectors & Drop Zones */}
       <div className="quantum-card overflow-x-auto p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-white">
             Circuit Diagram ({qubits} qubits · {operations.length} gates)
           </h2>
-          <label className="flex items-center gap-2 text-xs text-slate-300">
-            <input
-              type="checkbox"
-              checked={measureAll}
-              onChange={(e) => setMeasureAll(e.target.checked)}
-            />
-            Terminal Measurement on All Qubits
-          </label>
+          <div className="flex items-center gap-3 text-xs text-slate-300">
+            {customMeasurements && (
+              <span className="rounded bg-violet-500/20 px-2 py-0.5 text-[11px] text-violet-200">
+                Custom measurements: {customMeasurements.map((m) => `q${m.qubit}→c${m.classical_bit}`).join(", ")}
+              </span>
+            )}
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={measureAll}
+                onChange={(e) => {
+                  setCustomMeasurements(null);
+                  setMeasureAll(e.target.checked);
+                  markModified();
+                }}
+              />
+              Measure All Qubits
+            </label>
+          </div>
         </div>
 
-        <div className="min-w-[520px] space-y-3 py-2">
-          {Array.from({ length: qubits }, (_, q) => (
-            <div key={q} className="relative flex items-center gap-2">
-              <span className="w-12 font-mono text-xs font-semibold text-cyan-300">q{q} |0⟩</span>
-              <div className="relative flex flex-1 items-center gap-2 border-b border-slate-700/80 py-2">
-                {operations.map((op, idx) => {
-                  const isTarget = op.targets.includes(q);
-                  const isControl = op.controls.includes(q);
-                  return (
-                    <div key={idx} className="flex w-14 justify-center">
-                      {isControl ? (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cyan-400 text-[10px] font-bold text-slate-950">
-                          ●
-                        </span>
-                      ) : isTarget ? (
-                        <button
-                          onClick={() => setOperations((prev) => prev.filter((_, i) => i !== idx))}
-                          title="Click to remove gate"
-                          className="flex h-9 min-w-[2.5rem] items-center justify-center rounded-lg border border-cyan-400/50 bg-indigo-600/80 px-2 font-mono text-xs font-bold text-white hover:bg-rose-600/80"
-                        >
-                          {op.gate.toUpperCase()}
-                        </button>
-                      ) : (
-                        <span className="h-9 w-1" />
-                      )}
+        <div className="min-w-[560px] py-2">
+          <div className="space-y-2">
+            {Array.from({ length: qubits }, (_, q) => (
+              <div
+                key={q}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const g = (e.dataTransfer.getData("text/plain") || draggedGate) as GateName;
+                  if (g && VALID_GATE_NAMES.has(g)) {
+                    appendGateOp(g, q);
+                  }
+                  setDraggedGate(null);
+                }}
+                className="relative flex h-12 items-center gap-2 rounded-lg transition hover:bg-cyan-500/5"
+              >
+                <span className="w-14 shrink-0 font-mono text-xs font-semibold text-cyan-300">q{q} |0⟩</span>
+                <div className="relative flex flex-1 items-center gap-2">
+                  <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-slate-700/90" />
+                  {operations.map((op, idx) => {
+                    const isTarget = op.targets.includes(q);
+                    const isControl = op.controls.includes(q);
+                    const allQs = [...op.controls, ...op.targets];
+                    const minQ = Math.min(...allQs);
+                    const maxQ = Math.max(...allQs);
+                    const spansWire = allQs.length > 1 && q >= minQ && q <= maxQ;
+                    const connectsDown = spansWire && q < maxQ;
+                    const connectsUp = spansWire && q > minQ;
+                    const isHighlighted = activeStep && activeStep.step_index === idx + 1;
+
+                    return (
+                      <div key={idx} className="relative z-10 flex h-12 w-16 shrink-0 items-center justify-center">
+                        {connectsUp && (
+                          <div className="pointer-events-none absolute left-1/2 top-0 h-1/2 w-[2px] -translate-x-1/2 bg-cyan-400/70" />
+                        )}
+                        {connectsDown && (
+                          <div className="pointer-events-none absolute bottom-0 left-1/2 h-1/2 w-[2px] -translate-x-1/2 bg-cyan-400/70" />
+                        )}
+                        {isControl ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveOp(idx)}
+                            title="Click to remove gate"
+                            className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full bg-cyan-400 text-[9px] font-bold text-slate-950 hover:bg-rose-400 ${
+                              isHighlighted ? "ring-2 ring-amber-300" : ""
+                            }`}
+                          >
+                            ●
+                          </button>
+                        ) : isTarget ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveOp(idx)}
+                            title="Click to remove gate"
+                            className={`relative z-10 flex h-9 min-w-[2.9rem] flex-col items-center justify-center rounded-lg border border-cyan-400/60 bg-indigo-600/90 px-1.5 font-mono text-[11px] font-bold text-white hover:bg-rose-600/90 ${
+                              isHighlighted ? "ring-2 ring-amber-300" : ""
+                            }`}
+                          >
+                            <span>{op.gate === "cx" ? "⊕" : op.gate.toUpperCase()}</span>
+                            {op.parameters.length > 0 && (
+                              <span className="text-[8px] font-normal text-cyan-200">{op.parameters[0].toFixed(2)}</span>
+                            )}
+                          </button>
+                        ) : (
+                          <span className="h-9 w-1" />
+                        )}
+                      </div>
+                    );
+                  })}
+                  {activeMeasurements.some((m) => m.qubit === q) && (
+                    <div className="relative z-10 ml-auto flex h-8 w-10 shrink-0 items-center justify-center rounded-md border border-violet-400/50 bg-violet-600/30 font-mono text-[11px] font-bold text-violet-200">
+                      M
                     </div>
-                  );
-                })}
-                {measureAll && (
-                  <div className="ml-auto flex h-8 w-10 items-center justify-center rounded-md border border-violet-400/50 bg-violet-600/30 font-mono text-[11px] font-bold text-violet-200">
-                    M
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         {operations.length > 0 && (
@@ -367,10 +645,11 @@ function CircuitLabContent() {
             {operations.map((op, idx) => (
               <button
                 key={idx}
-                onClick={() => setOperations((prev) => prev.filter((_, i) => i !== idx))}
+                onClick={() => handleRemoveOp(idx)}
                 className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2 py-1 font-mono text-[11px] text-slate-200 hover:bg-rose-900/60"
               >
-                {op.gate.toUpperCase()}({[...op.controls, ...op.targets].join(",")})
+                {op.gate.toUpperCase()}({[...op.controls, ...op.targets].join(",")}
+                {op.parameters.length > 0 ? `, θ=${op.parameters[0].toFixed(2)}` : ""})
                 <Trash2 className="h-3 w-3 text-slate-400" />
               </button>
             ))}
@@ -395,6 +674,54 @@ function CircuitLabContent() {
         </div>
       </div>
 
+      {/* Step-by-Step Gate Playback Scrubber */}
+      {steps && steps.length > 0 && activeStep && (
+        <div className="quantum-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-white">
+                Step-by-Step State Snapshot ({activeStep.step_index} / {steps.length - 1}: {activeStep.label})
+              </h2>
+              <p className="mt-0.5 text-xs text-cyan-200">{activeStep.narration}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+                disabled={stepIdx === 0}
+                className="rounded-lg border border-slate-700 p-1.5 text-slate-200 hover:border-cyan-400 disabled:opacity-40"
+                aria-label="Previous gate step"
+              >
+                <SkipBack className="h-4 w-4" />
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={steps.length - 1}
+                value={stepIdx}
+                onChange={(e) => setStepIdx(Number(e.target.value))}
+                className="w-32 accent-cyan-400"
+                aria-label="Gate step scrubber"
+              />
+              <button
+                type="button"
+                onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
+                disabled={stepIdx === steps.length - 1}
+                className="rounded-lg border border-slate-700 p-1.5 text-slate-200 hover:border-cyan-400 disabled:opacity-40"
+                aria-label="Next gate step"
+              >
+                <SkipForward className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+            {activeStep.bloch_vectors.map((vec) => (
+              <BlochSphereMini key={vec.qubit} vec={vec} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Results & QT Mentor */}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
@@ -402,7 +729,7 @@ function CircuitLabContent() {
             <SimulationResults result={simResult} />
           ) : (
             <div className="quantum-card p-8 text-center text-sm text-slate-400">
-              Click <strong className="text-cyan-300">Run Simulation</strong> to execute your circuit on Qiskit Aer and inspect actual measurement histograms, statevector amplitudes, and Bloch spheres.
+              Click <strong className="text-cyan-300">Run Simulation</strong> to execute your circuit on Qiskit Aer and inspect actual measurement histograms, statevector amplitudes, Bloch spheres, and step-by-step snapshots.
             </div>
           )}
         </div>
@@ -410,6 +737,7 @@ function CircuitLabContent() {
           <MentorDrawer
             circuit={currentIR}
             simulationId={simId}
+            staleCircuit={staleCircuit}
             defaultQuestion="Explain what my current circuit does and why the simulation produced these probabilities."
           />
         </div>

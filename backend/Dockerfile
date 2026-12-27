@@ -1,16 +1,17 @@
-FROM python:3.11-slim
-
-WORKDIR /app
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+WORKDIR /app
 
-COPY alembic.ini .
-COPY alembic ./alembic
-COPY app ./app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+
+RUN useradd --create-home --shell /usr/sbin/nologin qlearn
+COPY . .
+RUN chown -R qlearn:qlearn /app
+USER qlearn
 
 EXPOSE 8000
 

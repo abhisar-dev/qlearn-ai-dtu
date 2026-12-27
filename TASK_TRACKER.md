@@ -1,0 +1,21 @@
+# QLearn AI — Task Tracker
+
+| Task ID | Milestone | Description | Owner | Status |
+|---|---|---|---|---|
+| T-01 | M0 | Locate & inspect 6-page PDF + recover `qlearn-ai-release.zip` | Orchestrator | DONE |
+| T-02 | M0 | Set up portable Node v22.24.0, MinGit 2.56.1, Python 3.14 `.venv` | Orchestrator | DONE |
+| T-03 | M0 | Git init + baseline checkpoint commit (`69dc586`) | Orchestrator | DONE |
+| T-04 | M0 | 3-worker smoke test (Workers A, B, C) | Subagents A/B/C | DONE |
+| T-05 | M1 | Reconcile requirements, ADRs, API contracts, Circuit IR docs | Orchestrator | DONE |
+| T-06 | M2 | Harden `config.py`, `database.py` (SQLite FK), `security.py`, `auth.py` | Orchestrator | DONE |
+| T-07 | M2 | Add Alembic migration `0002_reconcile_indexes_and_ttl.py` | Orchestrator | DONE |
+| T-08 | M2 | Global error contract, rate limiter, headers in `main.py` | Orchestrator | DONE |
+| T-09 | M3 | Upgrade `simulator.py`, `sdk_adapters.py`, `algorithms.py` (COBYLA + dynamic Aer) | Orchestrator | DONE |
+| T-10 | M3 | Harden `code_parser.py` & `mentor.py` (partial-trace entanglement, `x-goog-api-key`) | Orchestrator | DONE |
+| T-11 | M3 | Backend-graded lesson checks, phase-sensitive challenges, `seed.py` updates | Orchestrator | DONE |
+| T-12 | M3 | Upgrade all frontend pages, 9 animations, drag-drop Circuit Lab, Code Lab QT, PWA | Orchestrator | DONE |
+| T-13 | M4 | Live Uvicorn + Next.js standalone integration | Orchestrator | DONE |
+| T-14 | M5 | Independent Quantum Science Critic, Security Red Team & Live Browser QA | Subagents | DONE |
+| T-15 | M6 | Remediate all High/Medium findings + UI sort order + add regression tests | Orchestrator | DONE |
+| T-16 | M7 | Clean `pytest` (71/71), Alembic cycle, `next build` (14/14) | Orchestrator | DONE |
+| T-17 | M8 | Update all 20 memory docs, README, final Git commit, verified release ZIP | Orchestrator | IN PROGRESS |

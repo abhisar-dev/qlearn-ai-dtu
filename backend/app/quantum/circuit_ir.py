@@ -2,7 +2,7 @@
 
 import math
 from typing import List, Literal, Optional
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictInt, model_validator
 
 from app.core.config import get_settings
 
@@ -17,9 +17,9 @@ GateName = Literal["h", "x", "y", "z", "s", "t", "rx", "ry", "rz", "cx", "cz", "
 
 class GateOperation(BaseModel):
     gate: GateName
-    controls: List[int] = Field(default_factory=list)
-    targets: List[int] = Field(default_factory=list)
-    parameters: List[float] = Field(default_factory=list)
+    controls: List[StrictInt] = Field(default_factory=list, max_length=2)
+    targets: List[StrictInt] = Field(default_factory=list, max_length=2)
+    parameters: List[float] = Field(default_factory=list, max_length=4)
 
     @model_validator(mode="after")
     def validate_gate_shape(self) -> "GateOperation":
@@ -36,7 +36,7 @@ class GateOperation(BaseModel):
                 )
             theta = self.parameters[0]
             if not math.isfinite(theta) or abs(theta) > 1e6:
-                raise ValueError(f"Rotation parameter for '{g}' must be a finite number.")
+                raise ValueError(f"Rotation parameter for '{g}' must be finite and within [-1e6, 1e6].")
         elif g in CONTROLLED_GATES:
             if len(self.controls) != 1 or len(self.targets) != 1 or len(self.parameters) != 0:
                 raise ValueError(
@@ -55,16 +55,16 @@ class GateOperation(BaseModel):
 
 
 class MeasurementOperation(BaseModel):
-    qubit: int = Field(ge=0)
-    classical_bit: int = Field(ge=0)
+    qubit: StrictInt = Field(ge=0)
+    classical_bit: StrictInt = Field(ge=0)
 
 
 class CircuitIR(BaseModel):
     schema_version: Literal[1] = 1
-    qubits: int = Field(ge=1)
-    classical_bits: int = Field(ge=0, default=0)
-    operations: List[GateOperation] = Field(default_factory=list)
-    measurements: List[MeasurementOperation] = Field(default_factory=list)
+    qubits: StrictInt = Field(ge=1)
+    classical_bits: StrictInt = Field(ge=0, default=0)
+    operations: List[GateOperation] = Field(default_factory=list, max_length=256)
+    measurements: List[MeasurementOperation] = Field(default_factory=list, max_length=16)
 
     @model_validator(mode="after")
     def validate_circuit_bounds(self) -> "CircuitIR":
@@ -88,6 +88,7 @@ class CircuitIR(BaseModel):
                         f"Operation #{idx} ('{op.gate}') references invalid qubit index {q} for a {self.qubits}-qubit circuit."
                     )
         seen_cbit = set()
+        seen_qubit = set()
         for m in self.measurements:
             if m.qubit < 0 or m.qubit >= self.qubits:
                 raise ValueError(
@@ -105,14 +106,20 @@ class CircuitIR(BaseModel):
                 raise ValueError(
                     f"Duplicate measurement into classical bit {m.classical_bit} is not supported in v1 terminal measurement model."
                 )
+            if m.qubit in seen_qubit:
+                raise ValueError(
+                    f"Duplicate measurement of qubit {m.qubit} is not supported in v1 terminal measurement model."
+                )
             seen_cbit.add(m.classical_bit)
+            seen_qubit.add(m.qubit)
         return self
 
 
 class SimulationRequest(BaseModel):
     circuit: CircuitIR
-    shots: int = Field(default=1024, ge=1)
-    seed: Optional[int] = Field(default=None)
+    shots: StrictInt = Field(default=1024, ge=1)
+    seed: Optional[StrictInt] = Field(default=None, ge=0, le=2147483647)
+    include_steps: bool = Field(default=False)
 
     @model_validator(mode="after")
     def validate_shots(self) -> "SimulationRequest":

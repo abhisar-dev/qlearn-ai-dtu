@@ -1,9 +1,13 @@
 import type {
   AlgorithmDetail,
+  AlgorithmSummary,
+  AlgorithmVerifyResult,
   CircuitIR,
   LessonDetail,
   LessonSummary,
   MentorResponse,
+  OptimizationResult,
+  ReferencesPayload,
   SavedCircuit,
   SimulationResult,
   UserProfile,
@@ -11,13 +15,9 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-const TOKEN_KEY = "qlearn_jwt_token";
+// Only non-sensitive display profile is cached client-side.
+// Authentication relies on the backend's HttpOnly SameSite=Lax session cookie (no JWT in localStorage).
 const USER_KEY = "qlearn_user_profile";
-
-export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
 
 export function getStoredUser(): UserProfile | null {
   if (typeof window === "undefined") return null;
@@ -30,56 +30,99 @@ export function getStoredUser(): UserProfile | null {
   }
 }
 
-export function saveAuth(token: string, user: UserProfile): void {
+export function saveAuth(_token: string | undefined, user: UserProfile): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
   window.dispatchEvent(new Event("qlearn-auth-changed"));
 }
 
 export function clearAuth(): void {
   if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   window.dispatchEvent(new Event("qlearn-auth-changed"));
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
+export class ApiError extends Error {
+  status: number;
+  errorCode?: string;
+  qtExplanation?: string;
+  line?: number | null;
+  constructor(message: string, status: number, opts?: { errorCode?: string; qtExplanation?: string; line?: number | null }) {
+    super(message);
+    this.status = status;
+    this.errorCode = opts?.errorCode;
+    this.qtExplanation = opts?.qtExplanation;
+    this.line = opts?.line;
+  }
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = 25000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("Request timed out. Please retry.", 408, { errorCode: "TIMEOUT" });
+    }
+    throw new ApiError("Unable to reach QLearn AI backend. Check your connection.", 0, { errorCode: "NETWORK_ERROR" });
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
+    let errorCode: string | undefined;
+    let qtExplanation: string | undefined;
+    let line: number | null | undefined;
     try {
       const errBody = await res.json();
-      if (typeof errBody.detail === "string") {
+      errorCode = errBody.error_code;
+      if (errBody.diagnostics && typeof errBody.diagnostics === "object") {
+        line = errBody.diagnostics.line;
+        qtExplanation = errBody.diagnostics.qt_explanation;
+        msg = line ? `Line ${line}: ${errBody.diagnostics.message}` : errBody.diagnostics.message;
+      } else if (typeof errBody.detail === "string") {
         msg = errBody.detail;
       } else if (errBody.detail && typeof errBody.detail.message === "string") {
-        msg = errBody.detail.line
-          ? `Line ${errBody.detail.line}: ${errBody.detail.message}`
-          : errBody.detail.message;
+        line = errBody.detail.line;
+        qtExplanation = errBody.detail.qt_explanation;
+        msg = line ? `Line ${line}: ${errBody.detail.message}` : errBody.detail.message;
       }
     } catch {
       // ignore json parse error
     }
-    throw new Error(msg);
+    if (res.status === 401 && !path.startsWith("/api/v1/auth/login") && !path.startsWith("/api/v1/auth/register")) {
+      clearAuth();
+    }
+    throw new ApiError(msg, res.status, { errorCode, qtExplanation, line });
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
-  health: () => apiFetch<{ status: string; qiskit_version: string; qiskit_aer_version: string }>("/health"),
+  health: () =>
+    apiFetch<{
+      status: string;
+      qiskit_version: string;
+      qiskit_aer_version: string;
+      database_connected: boolean;
+      llm_mode: string;
+      sdk_adapters: { name: string; status: string }[];
+    }>("/health"),
+
+  getReferences: () => apiFetch<ReferencesPayload>("/api/v1/meta/references"),
 
   register: (body: { email: string; full_name: string; password: string; learner_level: string }) =>
     apiFetch<{ access_token: string; user: UserProfile }>("/api/v1/auth/register", {
@@ -95,41 +138,85 @@ export const api = {
 
   logout: () => apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
 
+  getMe: () => apiFetch<{ user: UserProfile }>("/api/v1/auth/me"),
+  updateMe: (body: { full_name?: string; learner_level?: "beginner" | "intermediate" | "advanced" }) =>
+    apiFetch<{ user: UserProfile }>("/api/v1/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
   getLessons: () => apiFetch<{ lessons: LessonSummary[] }>("/api/v1/lessons"),
   getLesson: (slug: string) => apiFetch<LessonDetail>(`/api/v1/lessons/${slug}`),
+  submitKnowledgeCheck: (slug: string, selected_index: number) =>
+    apiFetch<{ lesson_slug: string; correct: boolean; correct_index: number; explanation: string }>(
+      `/api/v1/lessons/${slug}/knowledge-check`,
+      { method: "POST", body: JSON.stringify({ selected_index }) }
+    ),
 
-  simulate: (circuit: CircuitIR, shots = 1024, seed?: number) =>
+  simulate: (circuit: CircuitIR, shots = 1024, seed?: number, include_steps = false) =>
     apiFetch<{ simulation_id: string; circuit: CircuitIR; result: SimulationResult }>(
       "/api/v1/simulations",
       {
         method: "POST",
-        body: JSON.stringify({ circuit, shots, seed: seed ?? null }),
+        body: JSON.stringify({ circuit, shots, seed: seed ?? null, include_steps }),
       }
+    ),
+  listSimulations: (limit = 10) =>
+    apiFetch<{
+      simulations: {
+        simulation_id: string;
+        qubits: number;
+        gate_count: number;
+        shots: number;
+        runtime_ms: number;
+        created_at: string | null;
+      }[];
+    }>(`/api/v1/simulations?limit=${limit}`),
+  getSimulation: (id: string) =>
+    apiFetch<{ simulation_id: string; circuit: CircuitIR; shots: number; result: SimulationResult }>(
+      `/api/v1/simulations/${id}`
     ),
 
   getCircuits: () => apiFetch<{ circuits: SavedCircuit[] }>("/api/v1/circuits"),
+  getCircuit: (id: string) => apiFetch<SavedCircuit>(`/api/v1/circuits/${id}`),
   saveCircuit: (body: { name: string; description: string; circuit_ir: CircuitIR; tags?: string[] }) =>
     apiFetch<SavedCircuit>("/api/v1/circuits", {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  updateCircuit: (id: string, body: { name?: string; description?: string; circuit_ir?: CircuitIR; tags?: string[] }) =>
+    apiFetch<SavedCircuit>(`/api/v1/circuits/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   deleteCircuit: (id: string) =>
     apiFetch<{ status: string }>(`/api/v1/circuits/${id}`, { method: "DELETE" }),
 
-  parseCode: (code: string, run_simulation = false, shots = 1024) =>
+  parseCode: (code: string, run_simulation = false, shots = 1024, include_steps = false) =>
     apiFetch<{
       valid: boolean;
       circuit_ir: CircuitIR;
       warnings: string[];
       environment_notice: string;
       simulation?: SimulationResult;
+      simulation_id?: string;
     }>("/api/v1/code/parse", {
       method: "POST",
-      body: JSON.stringify({ code, run_simulation, shots }),
+      body: JSON.stringify({ code, run_simulation, shots, include_steps }),
     }),
 
-  getAlgorithms: () => apiFetch<{ algorithms: AlgorithmDetail[] }>("/api/v1/algorithms"),
+  getAlgorithms: () => apiFetch<{ algorithms: AlgorithmSummary[] }>("/api/v1/algorithms"),
   getAlgorithm: (slug: string) => apiFetch<AlgorithmDetail>(`/api/v1/algorithms/${slug}`),
+  verifyAlgorithm: (slug: string, shots = 1024, seed = 42) =>
+    apiFetch<AlgorithmVerifyResult>(`/api/v1/algorithms/${slug}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ shots, seed }),
+    }),
+  optimizeAlgorithm: (slug: string, body: { initial_gamma?: number; initial_beta?: number; initial_theta?: number; max_iter?: number } = {}) =>
+    apiFetch<OptimizationResult>(`/api/v1/algorithms/${slug}/optimize`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
   askMentor: (body: {
     question: string;
@@ -143,6 +230,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  getMentorHistory: (limit = 15) =>
+    apiFetch<{
+      history: {
+        id: string;
+        question: string;
+        response: string;
+        mode: string;
+        created_at: string | null;
+      }[];
+    }>(`/api/v1/mentor/history?limit=${limit}`),
+  clearMentorHistory: () =>
+    apiFetch<{ status: string; deleted_count: number }>("/api/v1/mentor/history", { method: "DELETE" }),
 
   getProgress: () =>
     apiFetch<{
@@ -155,14 +254,15 @@ export const api = {
         quizzes_taken: number;
         average_quiz_score: number | null;
         challenges_passed: number;
+        total_challenges: number;
       };
       lesson_progress: { lesson_slug: string; status: string; knowledge_check_passed: boolean }[];
       recent_quiz_attempts: { id: string; quiz_slug: string; score: number; total_questions: number; percentage: number }[];
       recommendations: { type: string; title: string; href: string; reason: string }[];
     }>("/api/v1/progress"),
 
-  updateProgress: (body: { lesson_slug: string; status: string; knowledge_check_passed?: boolean }) =>
-    apiFetch<{ lesson_slug: string; status: string }>("/api/v1/progress", {
+  updateProgress: (body: { lesson_slug: string; status: string; learner_level?: string }) =>
+    apiFetch<{ lesson_slug: string; status: string; knowledge_check_passed: boolean }>("/api/v1/progress", {
       method: "PUT",
       body: JSON.stringify(body),
     }),
@@ -183,6 +283,7 @@ export const api = {
   submitQuiz: (slug: string, answers: Record<string, number>) =>
     apiFetch<{
       attempt_id: string;
+      quiz_slug: string;
       score: number;
       total_questions: number;
       percentage: number;
@@ -209,9 +310,12 @@ export const api = {
 
   submitChallenge: (slug: string, circuit_ir: CircuitIR) =>
     apiFetch<{
+      attempt_id: string;
+      challenge_slug: string;
       passed: boolean;
       feedback: string;
       actual_probabilities: Record<string, number>;
+      fidelity?: number | null;
     }>(`/api/v1/challenges/${slug}/attempts`, {
       method: "POST",
       body: JSON.stringify({ circuit_ir }),

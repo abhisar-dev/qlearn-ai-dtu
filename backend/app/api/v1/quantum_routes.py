@@ -1,10 +1,12 @@
 """Quantum endpoints: Simulations, Saved Circuits CRUD, Safe Code Lab, Algorithms, and QT Mentor."""
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
 from app.models.models import (
@@ -14,29 +16,64 @@ from app.models.models import (
     SimulationRecord,
     User,
 )
-from app.quantum.algorithms import ALGORITHMS_CATALOG, get_algorithm_by_slug
+from app.quantum.algorithms import (
+    ALGORITHMS_CATALOG,
+    get_algorithm_by_slug,
+    optimize_qaoa_maxcut,
+    optimize_vqe_didactic,
+    verify_algorithm_checkpoint,
+)
 from app.quantum.circuit_ir import CircuitIR, SimulationRequest
 from app.quantum.code_parser import CodeParseError, parse_qiskit_dsl
-from app.quantum.mentor import generate_mentor_response
-from app.quantum.simulator import run_simulation
+from app.quantum.mentor import explain_parse_error, generate_mentor_response
+from app.quantum.simulator import SimulatorBusyError, run_simulation
 
 router = APIRouter(tags=["Quantum"])
+
+
+def _prune_anonymous_rows(db: Session, model_cls, max_rows: int) -> None:
+    """Keep anonymous simulation/mentor rows bounded to prevent unbounded DB growth."""
+    if max_rows <= 0:
+        return
+    count = db.query(model_cls).filter(model_cls.user_id.is_(None)).count()
+    if count >= max_rows:
+        excess = count - max_rows + 1
+        stale_ids = [
+            row[0]
+            for row in db.query(model_cls.id)
+            .filter(model_cls.user_id.is_(None))
+            .order_by(model_cls.created_at.asc())
+            .limit(excess)
+            .all()
+        ]
+        if stale_ids:
+            db.query(model_cls).filter(model_cls.id.in_(stale_ids)).delete(synchronize_session=False)
 
 
 # ---------- Simulations ----------
 
 @router.post("/simulations")
-def create_simulation(
+async def create_simulation(
     payload: SimulationRequest,
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
+    settings = get_settings()
     try:
-        result = run_simulation(
-            ir=payload.circuit, shots=payload.shots, seed=payload.seed
+        result = await run_in_threadpool(
+            run_simulation,
+            ir=payload.circuit,
+            shots=payload.shots,
+            seed=payload.seed,
+            include_steps=payload.include_steps,
         )
+    except SimulatorBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+    if current_user is None:
+        _prune_anonymous_rows(db, SimulationRecord, settings.max_anon_records)
 
     record = SimulationRecord(
         user_id=current_user.id if current_user else None,
@@ -50,6 +87,34 @@ def create_simulation(
     db.refresh(record)
 
     return {"simulation_id": record.id, "circuit": payload.circuit.model_dump(), "result": result}
+
+
+@router.get("/simulations")
+def list_simulations(
+    limit: int = Query(default=20, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(SimulationRecord)
+        .filter(SimulationRecord.user_id == current_user.id)
+        .order_by(SimulationRecord.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "simulations": [
+            {
+                "simulation_id": r.id,
+                "qubits": r.circuit_ir.get("qubits", 0) if isinstance(r.circuit_ir, dict) else 0,
+                "gate_count": len(r.circuit_ir.get("operations", [])) if isinstance(r.circuit_ir, dict) else 0,
+                "shots": r.shots,
+                "runtime_ms": r.runtime_ms,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
 
 
 @router.get("/simulations/{simulation_id}")
@@ -115,7 +180,7 @@ def save_circuit(
         circuit_ir=payload.circuit_ir.model_dump(),
         qubits=payload.circuit_ir.qubits,
         gate_count=len(payload.circuit_ir.operations),
-        tags=payload.tags[:10],
+        tags=[str(t).strip()[:32] for t in payload.tags[:10] if str(t).strip()],
     )
     db.add(item)
     db.commit()
@@ -173,7 +238,7 @@ def update_circuit(
         item.qubits = payload.circuit_ir.qubits
         item.gate_count = len(payload.circuit_ir.operations)
     if payload.tags is not None:
-        item.tags = payload.tags[:10]
+        item.tags = [str(t).strip()[:32] for t in payload.tags[:10] if str(t).strip()]
 
     db.commit()
     db.refresh(item)
@@ -199,14 +264,32 @@ def delete_circuit(
 # ---------- Safe Code Lab Parser ----------
 
 class CodeParseRequest(BaseModel):
-    code: str = Field(min_length=1, max_length=8000)
+    code: str = Field(min_length=1)
     run_simulation: bool = False
-    shots: int = Field(default=1024, ge=1, le=8192)
+    shots: int = Field(default=1024, ge=1)
     seed: Optional[int] = None
+    include_steps: bool = False
 
 
 @router.post("/code/parse")
-def parse_code(payload: CodeParseRequest):
+async def parse_code(
+    payload: CodeParseRequest,
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    if len(payload.code) > settings.max_code_length:
+        msg = f"Source code exceeds maximum length ({settings.max_code_length} characters)."
+        raise HTTPException(
+            status_code=422,
+            detail={"message": msg, "line": 1, "col": None, "qt_explanation": explain_parse_error(msg, 1)},
+        )
+    if payload.shots > settings.max_shots:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Requested shots ({payload.shots}) exceeds maximum allowed ({settings.max_shots}).",
+        )
+
     try:
         ir, warnings = parse_qiskit_dsl(payload.code)
     except CodeParseError as exc:
@@ -216,6 +299,7 @@ def parse_code(payload: CodeParseRequest):
                 "message": exc.message,
                 "line": exc.line,
                 "col": exc.col,
+                "qt_explanation": explain_parse_error(exc.message, exc.line),
             },
         )
 
@@ -226,11 +310,49 @@ def parse_code(payload: CodeParseRequest):
         "environment_notice": "Safe AST-parsed Qiskit-like DSL (arbitrary Python execution is disabled).",
     }
     if payload.run_simulation:
-        response["simulation"] = run_simulation(ir=ir, shots=payload.shots, seed=payload.seed)
+        try:
+            sim_result = await run_in_threadpool(
+                run_simulation,
+                ir=ir,
+                shots=payload.shots,
+                seed=payload.seed,
+                include_steps=payload.include_steps,
+            )
+        except SimulatorBusyError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+        response["simulation"] = sim_result
+        if current_user is not None:
+            record = SimulationRecord(
+                user_id=current_user.id,
+                circuit_ir=ir.model_dump(),
+                shots=payload.shots,
+                result_payload=sim_result,
+                runtime_ms=sim_result["metadata"]["runtime_ms"],
+            )
+            db.add(record)
+            db.commit()
+            db.refresh(record)
+            response["simulation_id"] = record.id
+
     return response
 
 
 # ---------- Algorithms Explorer ----------
+
+class AlgorithmVerifyRequest(BaseModel):
+    shots: int = Field(default=1024, ge=64, le=8192)
+    seed: Optional[int] = 42
+
+
+class AlgorithmOptimizeRequest(BaseModel):
+    initial_gamma: float = Field(default=0.35, ge=-6.2832, le=6.2832)
+    initial_beta: float = Field(default=0.30, ge=-6.2832, le=6.2832)
+    initial_theta: float = Field(default=0.20, ge=-6.2832, le=6.2832)
+    max_iter: int = Field(default=40, ge=5, le=80)
+
 
 @router.get("/algorithms")
 def list_algorithms():
@@ -243,6 +365,8 @@ def list_algorithms():
                 "category": a["category"],
                 "qubits": a["qubits"],
                 "summary": a["summary"],
+                "supports_optimization": bool(a.get("supports_optimization")),
+                "supports_dynamic_feed_forward": bool(a.get("supports_dynamic_feed_forward")),
             }
             for a in ALGORITHMS_CATALOG
         ]
@@ -255,6 +379,52 @@ def get_algorithm(slug: str):
     if not alg:
         raise HTTPException(status_code=404, detail="Algorithm not found.")
     return alg
+
+
+@router.post("/algorithms/{slug}/verify")
+async def verify_algorithm(slug: str, payload: AlgorithmVerifyRequest):
+    settings = get_settings()
+    if payload.shots > settings.max_shots:
+        raise HTTPException(status_code=422, detail=f"Requested shots exceeds maximum ({settings.max_shots}).")
+    if not get_algorithm_by_slug(slug):
+        raise HTTPException(status_code=404, detail="Algorithm not found.")
+    try:
+        return await run_in_threadpool(
+            verify_algorithm_checkpoint,
+            slug=slug,
+            shots=payload.shots,
+            seed=payload.seed if payload.seed is not None else 42,
+        )
+    except SimulatorBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.post("/algorithms/{slug}/optimize")
+async def optimize_algorithm(slug: str, payload: AlgorithmOptimizeRequest):
+    try:
+        if slug == "qaoa":
+            return await run_in_threadpool(
+                optimize_qaoa_maxcut,
+                initial_gamma=payload.initial_gamma,
+                initial_beta=payload.initial_beta,
+                max_iter=payload.max_iter,
+            )
+        if slug == "vqe":
+            return await run_in_threadpool(
+                optimize_vqe_didactic,
+                initial_theta=payload.initial_theta,
+                max_iter=payload.max_iter,
+            )
+    except SimulatorBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    if not get_algorithm_by_slug(slug):
+        raise HTTPException(status_code=404, detail="Algorithm not found.")
+    raise HTTPException(
+        status_code=422,
+        detail=f"Algorithm '{slug}' is not a variational optimization algorithm.",
+    )
 
 
 # ---------- QT AI Quantum Mentor ----------
@@ -274,6 +444,7 @@ async def mentor_chat(
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
+    settings = get_settings()
     level = payload.learner_level or (current_user.learner_level if current_user else "beginner")
     if level not in {"beginner", "intermediate", "advanced"}:
         level = "beginner"
@@ -295,16 +466,23 @@ async def mentor_chat(
     sim_result: Optional[Dict[str, Any]] = None
     if payload.simulation_id:
         rec = db.query(SimulationRecord).filter(SimulationRecord.id == payload.simulation_id).first()
-        # Enforce ownership so a user cannot leak another user's simulation into QT context
-        if rec and (rec.user_id is None or (current_user and rec.user_id == current_user.id)):
+        # Strict isolation: authenticated users may only read their own simulation records;
+        # anonymous callers cannot probe user-owned simulation records.
+        if rec and (
+            (current_user is not None and rec.user_id == current_user.id)
+            or (rec.user_id is None and current_user is None)
+        ):
             sim_result = rec.result_payload
             if validated_ir is None:
                 try:
                     validated_ir = CircuitIR.model_validate(rec.circuit_ir)
                 except Exception:
                     pass
-    elif validated_ir is not None and payload.run_if_missing:
-        sim_result = run_simulation(validated_ir, shots=1024)
+    elif validated_ir is not None and payload.run_if_missing and current_user is not None:
+        try:
+            sim_result = await run_in_threadpool(run_simulation, validated_ir, 1024, None, False)
+        except (SimulatorBusyError, ValueError):
+            sim_result = None
 
     reply = await generate_mentor_response(
         question=payload.question,
@@ -315,9 +493,12 @@ async def mentor_chat(
         validation_error=validation_error,
     )
 
+    if current_user is None:
+        _prune_anonymous_rows(db, MentorConversation, settings.max_anon_records)
+
     conv = MentorConversation(
         user_id=current_user.id if current_user else None,
-        question=payload.question[:500],
+        question=payload.question,
         response=reply["answer"],
         mode=reply["mode"],
         context_summary={
@@ -330,3 +511,45 @@ async def mentor_chat(
     db.commit()
 
     return reply
+
+
+@router.get("/mentor/history")
+def get_mentor_history(
+    limit: int = Query(default=20, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(MentorConversation)
+        .filter(MentorConversation.user_id == current_user.id)
+        .order_by(MentorConversation.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "history": [
+            {
+                "id": r.id,
+                "question": r.question,
+                "response": r.response,
+                "mode": r.mode,
+                "context_summary": r.context_summary or {},
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.delete("/mentor/history")
+def clear_mentor_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    deleted = (
+        db.query(MentorConversation)
+        .filter(MentorConversation.user_id == current_user.id)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"status": "cleared", "deleted_count": int(deleted)}
