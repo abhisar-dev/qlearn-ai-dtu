@@ -67,9 +67,11 @@ export default function CinematicQuantumBackdrop() {
     outerRing.rotation.set(Math.PI / 3, Math.PI / 5, 0);
     world.add(outerRing);
 
-    // 3D Deep Starfield / Qubit Dust
+    // 3D Deep Starfield / Particle Assembly into Quantum Field
     const count = 420;
     const positions = new Float32Array(count * 3);
+    const scatterPos = new Float32Array(count * 3);
+    const targetPos = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const palette = [
       new THREE.Color(0x00bfff),
@@ -78,9 +80,22 @@ export default function CinematicQuantumBackdrop() {
     ];
 
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 24;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 18;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 14 - 2;
+      // Initial scattered burst
+      const sx = (Math.random() - 0.5) * 42;
+      const sy = (Math.random() - 0.5) * 32;
+      const sz = Math.random() * 14 + 2;
+      scatterPos[i * 3] = sx;
+      scatterPos[i * 3 + 1] = sy;
+      scatterPos[i * 3 + 2] = sz;
+      positions[i * 3] = sx;
+      positions[i * 3 + 1] = sy;
+      positions[i * 3 + 2] = sz;
+
+      // Assembled ordered quantum field
+      targetPos[i * 3] = (Math.random() - 0.5) * 24;
+      targetPos[i * 3 + 1] = (Math.random() - 0.5) * 18;
+      targetPos[i * 3 + 2] = (Math.random() - 0.5) * 14 - 2;
+
       const c = palette[i % palette.length];
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
@@ -126,11 +141,24 @@ export default function CinematicQuantumBackdrop() {
     const clock = new THREE.Clock();
     let rafId = 0;
     let curScroll = 0;
+    let assemble = 0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
       curScroll += (scrollProgress - curScroll) * 0.06;
+
+      // Initial Particle Assembly ease-out
+      if (assemble < 1) {
+        assemble = Math.min(1, assemble + 0.012);
+        const ease = 1 - Math.pow(1 - assemble, 3);
+        const attr = starGeo.getAttribute("position") as THREE.BufferAttribute;
+        const arr = attr.array as Float32Array;
+        for (let i = 0; i < count * 3; i++) {
+          arr[i] = scatterPos[i] + (targetPos[i] - scatterPos[i]) * ease;
+        }
+        attr.needsUpdate = true;
+      }
 
       // Cinematic scroll-driven camera & orbital drift
       camera.position.z = 10 - curScroll * 2.4;
