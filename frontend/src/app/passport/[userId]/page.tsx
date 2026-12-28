@@ -27,7 +27,9 @@ export default function SkillPassportPage() {
       .then(setData)
       .catch((err) => {
         if (err instanceof ApiError && err.status === 403) {
-          setError("This learner's Quantum Skill Passport is currently set to private. The owner can enable public sharing from their Dashboard.");
+          setError(
+            "This learner's Quantum Skill Passport is currently set to private. The owner can enable public sharing from their Dashboard."
+          );
         } else {
           setError(err instanceof Error ? err.message : "Could not load Skill Passport.");
         }
@@ -61,11 +63,11 @@ export default function SkillPassportPage() {
 
   if (error) {
     return (
-      <div className="quantum-card mx-auto max-w-xl space-y-4 p-8 text-center">
-        <ShieldAlert className="mx-auto h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">Skill Passport Unavailable</h1>
-        <p className="text-sm text-slate-400">{error}</p>
-        <Link href="/dashboard" className="inline-block rounded-xl bg-sky-400 px-5 py-2 text-xs font-bold text-slate-950">
+      <div className="sci-panel mx-auto my-8 max-w-lg space-y-4 p-8 text-center">
+        <ShieldAlert className="mx-auto h-8 w-8 text-warn" />
+        <h1 className="font-serif text-xl font-semibold text-ink">Skill Passport Unavailable</h1>
+        <p className="text-sm leading-relaxed text-ink-muted">{error}</p>
+        <Link href="/dashboard" className="sci-btn-primary px-4 py-2 text-xs">
           Return to Dashboard
         </Link>
       </div>
@@ -73,37 +75,29 @@ export default function SkillPassportPage() {
   }
 
   if (!data) {
-    return <p className="text-sm text-slate-400">Loading verified Skill Passport...</p>;
+    return <p className="py-6 text-sm text-ink-muted">Loading verified Skill Passport...</p>;
   }
 
   const p = data.passport;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href="/dashboard" className="text-xs text-sky-400 hover:underline">
+        <Link href="/dashboard" className="text-xs font-medium text-accent hover:underline">
           ← Back to Dashboard
         </Link>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-sky-400"
-          >
-            <Copy className="h-3.5 w-3.5" /> {copied ? "Copied!" : "Copy Share Link"}
+          <button type="button" onClick={handleCopy} className="sci-btn-secondary px-3 py-1.5 text-xs">
+            <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy Share Link"}
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-sky-400"
-          >
+          <button type="button" onClick={() => window.print()} className="sci-btn-secondary px-3 py-1.5 text-xs">
             <Printer className="h-3.5 w-3.5" /> Print / Save PDF
           </button>
           <button
             type="button"
             disabled={verifying}
             onClick={handleVerify}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+            className="sci-btn-primary px-3.5 py-1.5 text-xs"
           >
             <ShieldCheck className="h-3.5 w-3.5" />
             {verifying ? "Verifying..." : "Verify Integrity"}
@@ -111,66 +105,66 @@ export default function SkillPassportPage() {
         </div>
       </div>
 
-      {/* Printable Certificate Card */}
-      <div className="quantum-card space-y-6 border-cyan-500/40 bg-gradient-to-br from-[#091225] to-[#0d1934] p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-6">
-          <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-cyan-300">
-              <Award className="h-4 w-4" /> QLearn AI · Proof-of-Work Skill Passport
+      {/* Archival Printable Academic Certificate */}
+      <article className="sci-panel space-y-7 border-line-strong bg-surface p-8 sm:p-10 print:border-gray-300">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+              <Award className="h-3.5 w-3.5" /> QLearn AI · Proof-of-Work Skill Passport
             </span>
-            <h1 className="text-3xl font-extrabold text-white">{p.full_name}</h1>
-            <p className="text-xs text-slate-400">
-              Level: <span className="capitalize text-indigo-300">{p.learner_level}</span> · Member since{" "}
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{p.full_name}</h1>
+            <p className="text-xs text-ink-muted">
+              Level: <span className="capitalize text-ink">{p.learner_level}</span> · Member since{" "}
               {p.member_since || "—"} · Sharing:{" "}
-              <span className={data.public_sharing_enabled ? "text-emerald-300" : "text-amber-300"}>
+              <span className={data.public_sharing_enabled ? "text-ok" : "text-warn"}>
                 {data.public_sharing_enabled ? "Public (Opt-in)" : "Private (Owner View)"}
               </span>
             </p>
           </div>
-          <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-4 py-2 text-right font-mono text-[11px] text-cyan-200">
-            <div>QLEARN STUDIO</div>
-            <div className="text-slate-400">ID: {p.user_id.slice(0, 13)}…</div>
+          <div className="rounded-md border border-line bg-subtle px-3.5 py-2 text-right font-mono text-[11px]">
+            <div className="font-medium text-ink">QLEARN AI</div>
+            <div className="text-ink-subtle">ID: {p.user_id.slice(0, 13)}…</div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-[#070d1c] p-4">
-            <p className="text-[11px] text-slate-400">Lessons Completed</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-cyan-300">
+        <div className="grid grid-cols-2 overflow-hidden rounded-md border border-line sm:grid-cols-4">
+          <div className="p-4">
+            <p className="text-[11px] text-ink-subtle">Lessons Completed</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-ink">
               {p.lessons_completed}/{p.total_lessons}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#070d1c] p-4">
-            <p className="text-[11px] text-slate-400">Challenges Passed</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-emerald-300">
+          <div className="border-l border-line p-4">
+            <p className="text-[11px] text-ink-subtle">Challenges Passed</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-ok">
               {p.challenges_passed}/{p.total_challenges}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#070d1c] p-4">
-            <p className="text-[11px] text-slate-400">Avg Quiz Score</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-violet-300">
+          <div className="border-t border-line p-4 sm:border-l sm:border-t-0">
+            <p className="text-[11px] text-ink-subtle">Avg Quiz Score</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-ink">
               {p.average_quiz_score !== null ? `${p.average_quiz_score}%` : "—"}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#070d1c] p-4">
-            <p className="text-[11px] text-slate-400">Saved Circuits</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-amber-300">{p.saved_circuits_count}</p>
+          <div className="border-l border-t border-line p-4 sm:border-t-0">
+            <p className="text-[11px] text-ink-subtle">Saved Circuits</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-ink">{p.saved_circuits_count}</p>
           </div>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          <div className="space-y-2.5">
+            <h2 className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
               Verified Qiskit Challenges
             </h2>
             {p.passed_challenge_slugs.length === 0 ? (
-              <p className="text-xs text-slate-500">No verified challenges passed yet.</p>
+              <p className="text-xs text-ink-subtle">No verified challenges passed yet.</p>
             ) : (
               <ul className="space-y-1.5 text-xs">
                 {p.passed_challenge_slugs.map((slug) => (
                   <li
                     key={slug}
-                    className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-emerald-200"
+                    className="flex items-center gap-2 rounded-md border border-ok/25 bg-ok-soft px-3 py-1.5 text-ok"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     <span className="capitalize">{slug.replace("challenge-", "").replace(/-/g, " ")}</span>
@@ -180,21 +174,18 @@ export default function SkillPassportPage() {
             )}
           </div>
 
-          <div className="space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          <div className="space-y-2.5">
+            <h2 className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
               Best Quiz Scores (Backend-Graded)
             </h2>
             {Object.keys(p.best_quiz_scores).length === 0 ? (
-              <p className="text-xs text-slate-500">No graded quizzes recorded yet.</p>
+              <p className="text-xs text-ink-subtle">No graded quizzes recorded yet.</p>
             ) : (
-              <ul className="space-y-1.5 text-xs">
+              <ul className="divide-y divide-line rounded-md border border-line bg-surface text-xs">
                 {Object.entries(p.best_quiz_scores).map(([slug, score]) => (
-                  <li
-                    key={slug}
-                    className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#070d1c] px-3 py-1.5"
-                  >
-                    <span className="capitalize text-slate-200">{slug.replace(/-/g, " ")}</span>
-                    <span className="font-mono font-bold text-cyan-300">{score}%</span>
+                  <li key={slug} className="flex items-center justify-between px-3 py-2">
+                    <span className="capitalize text-ink">{slug.replace(/-/g, " ")}</span>
+                    <span className="font-mono font-semibold text-accent">{score}%</span>
                   </li>
                 ))}
               </ul>
@@ -202,30 +193,29 @@ export default function SkillPassportPage() {
           </div>
         </div>
 
-        {/* Cryptographic Integrity Block */}
-        <div className="space-y-2 rounded-xl border border-slate-800 bg-[#060b19] p-4">
+        <div className="space-y-2 rounded-md border border-line bg-subtle p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-white">
+            <span className="font-medium text-ink">
               Server Integrity Digest ({data.integrity.algorithm})
             </span>
             {verifyResult && (
               <span
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-bold ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
                   verifyResult.valid
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-rose-500/20 text-rose-300"
+                    ? "border-ok/30 bg-ok-soft text-ok"
+                    : "border-err/30 bg-err-soft text-err"
                 }`}
               >
                 {verifyResult.valid ? "✓ VERIFIED MATCH" : "✗ MISMATCH"}
               </span>
             )}
           </div>
-          <code className="block break-all rounded bg-slate-950 p-2 font-mono text-[11px] text-sky-300">
+          <code className="block break-all rounded border border-line bg-surface p-2 font-mono text-[11px] text-ink">
             {data.integrity.digest}
           </code>
-          <p className="text-[11px] text-slate-400">{data.integrity.disclaimer}</p>
+          <p className="text-[11px] leading-relaxed text-ink-subtle">{data.integrity.disclaimer}</p>
         </div>
-      </div>
+      </article>
     </div>
   );
 }

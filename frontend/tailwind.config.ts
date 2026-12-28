@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,29 +10,32 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-space)", "Space Grotesk", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "monospace"],
+        sans: ["var(--font-plex-sans)", "IBM Plex Sans", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["var(--font-newsreader)", "Newsreader", "Georgia", "Cambria", "serif"],
+        display: ["var(--font-newsreader)", "Newsreader", "Georgia", "serif"],
+        mono: ["var(--font-plex-mono)", "IBM Plex Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
-        studio: {
-          bg: "#0b0b10",
-          surface: "#13131b",
-          elevated: "#1b1b26",
-          border: "#272736",
-          emerald: "#10b981",
-          amber: "#f59e0b",
-          orchid: "#c084fc",
-        },
-        quantum: {
-          bg: "#0b0b10",
-          surface: "#13131b",
-          card: "#181822",
-          border: "#272736",
-          cyan: "#10b981",
-          indigo: "#c084fc",
-          violet: "#f59e0b",
-        },
+        canvas: "var(--bg)",
+        surface: "var(--surface)",
+        subtle: "var(--surface-subtle)",
+        ink: "var(--ink)",
+        "ink-muted": "var(--ink-muted)",
+        "ink-subtle": "var(--ink-subtle)",
+        line: "var(--line)",
+        "line-strong": "var(--line-strong)",
+        accent: "var(--accent)",
+        "accent-hover": "var(--accent-hover)",
+        "accent-soft": "var(--accent-soft)",
+        "accent-fg": "var(--accent-fg)",
+        ok: "var(--ok)",
+        "ok-soft": "var(--ok-soft)",
+        warn: "var(--warn)",
+        "warn-soft": "var(--warn-soft)",
+        err: "var(--err)",
+        "err-soft": "var(--err-soft)",
+        code: "var(--code-bg)",
+        "code-fg": "var(--code-fg)",
       },
     },
   },

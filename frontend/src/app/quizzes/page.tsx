@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Cpu, Plus, RotateCcw, Trophy, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Plus, RotateCcw, XCircle } from "lucide-react";
 import { api, getStoredUser } from "@/lib/api";
 import type { CircuitIR, GateName, GateOperation } from "@/lib/types";
 
@@ -24,9 +24,11 @@ const ALL_GATES: { label: string; gate: GateName; kind: "single" | "rotation" | 
 ];
 
 export default function QuizzesPage() {
+  const [mode, setMode] = useState<"quizzes" | "challenges">("quizzes");
   const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
   const [challenges, setChallenges] = useState<ChallengeItem[]>([]);
   const [selectedQuiz, setSelectedQuiz] = useState<QuizItem | null>(null);
+  const [qIndex, setQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [quizResult, setQuizResult] = useState<Awaited<ReturnType<typeof api.submitQuiz>> | null>(null);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
@@ -40,6 +42,7 @@ export default function QuizzesPage() {
   >({});
   const [challengeErrors, setChallengeErrors] = useState<Record<string, string | null>>({});
   const [verifyingSlug, setVerifyingSlug] = useState<string | null>(null);
+  const [showHint, setShowHint] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -82,9 +85,12 @@ export default function QuizzesPage() {
     if (meta.kind === "single") {
       op = { gate: choice.gate, controls: [], targets: [choice.tgt], parameters: [] };
     } else if (meta.kind === "rotation") {
-      const val = Number(choice.theta);
-      if (!Number.isFinite(val)) {
-        setChallengeErrors((prev) => ({ ...prev, [ch.slug]: "Angle θ must be a finite number (radians)." }));
+      const val = Number(choice.theta.trim());
+      if (choice.theta.trim() === "" || !Number.isFinite(val) || Math.abs(val) > 1e6) {
+        setChallengeErrors((prev) => ({
+          ...prev,
+          [ch.slug]: "Angle θ must be a finite number within [-1e6, 1e6] radians.",
+        }));
         return;
       }
       op = { gate: choice.gate, controls: [], targets: [choice.tgt], parameters: [val] };
@@ -104,27 +110,19 @@ export default function QuizzesPage() {
     setChallengeOps((prev) => ({ ...prev, [ch.slug]: [...(prev[ch.slug] || []), op] }));
   };
 
-  const removeChallengeGate = (slug: string, idx: number) => {
-    setChallengeOps((prev) => ({
-      ...prev,
-      [slug]: (prev[slug] || []).filter((_, i) => i !== idx),
-    }));
-  };
-
   const handleVerifyChallenge = async (ch: ChallengeItem) => {
     if (!getStoredUser()) {
       setChallengeErrors((prev) => ({
         ...prev,
-        [ch.slug]: "Please sign in first to submit hands-on circuit challenges.",
+        [ch.slug]: "Please sign in first to submit circuit challenges.",
       }));
       return;
     }
-    const ops = challengeOps[ch.slug] || [];
     const circuit: CircuitIR = {
       schema_version: 1,
       qubits: ch.required_qubits,
       classical_bits: ch.required_qubits,
-      operations: ops,
+      operations: challengeOps[ch.slug] || [],
       measurements: Array.from({ length: ch.required_qubits }, (_, i) => ({
         qubit: i,
         classical_bit: i,
@@ -148,106 +146,187 @@ export default function QuizzesPage() {
     }
   };
 
+  const activeQuestion = selectedQuiz?.questions[qIndex] || null;
+  const answeredCount = selectedQuiz
+    ? selectedQuiz.questions.filter((q) => answers[q.id] !== undefined).length
+    : 0;
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-white">Quizzes & Circuit Challenges</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Every quiz is graded exclusively on the backend and every circuit challenge is verified via live Qiskit Aer simulation (including phase-sensitive fidelity checks on entangled targets).
-        </p>
-      </div>
-
-      {error && <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
-
-      <section className="space-y-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-          <Trophy className="h-5 w-5 text-amber-400" /> Checkpoint Quizzes
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {quizzes.map((q) => (
-            <button
-              key={q.slug}
-              onClick={() => {
-                setSelectedQuiz(q);
-                setAnswers({});
-                setQuizResult(null);
-              }}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold ${
-                selectedQuiz?.slug === q.slug
-                  ? "bg-cyan-500 text-slate-950"
-                  : "border border-slate-700 bg-[#0d152c] text-slate-300"
-              }`}
-            >
-              {q.title}
-            </button>
-          ))}
+    <div className="space-y-7">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+        <div className="space-y-1">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+            Assessment
+          </p>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
+            Quizzes &amp; Circuit Challenges
+          </h1>
+          <p className="text-sm text-ink-muted">
+            Backend-graded conceptual quizzes and phase-sensitive Qiskit Aer circuit challenges.
+          </p>
         </div>
 
-        {selectedQuiz && (
-          <div className="quantum-card space-y-5 p-6">
-            <div>
-              <h3 className="text-lg font-bold text-white">{selectedQuiz.title}</h3>
-              <p className="text-xs text-slate-400">{selectedQuiz.description}</p>
-            </div>
-            <div className="space-y-4">
-              {selectedQuiz.questions.map((q, idx) => (
-                <div key={q.id} className="space-y-2.5 rounded-xl border border-slate-800 bg-[#080f24] p-4">
-                  <p className="text-sm font-semibold text-slate-100">
-                    {idx + 1}. {q.prompt}
+        <div className="flex rounded-md border border-line bg-surface p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setMode("quizzes")}
+            className={`rounded px-3 py-1.5 font-medium transition ${
+              mode === "quizzes" ? "bg-accent-soft text-accent" : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            Quizzes ({quizzes.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("challenges")}
+            className={`rounded px-3 py-1.5 font-medium transition ${
+              mode === "challenges" ? "bg-accent-soft text-accent" : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            Circuit Challenges ({challenges.length})
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <p className="rounded-md border border-err/25 bg-err-soft p-3 text-xs text-err">{error}</p>
+      )}
+
+      {/* Brilliant-inspired focused single-question quiz stage */}
+      {mode === "quizzes" && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-2">
+            {quizzes.map((q) => (
+              <button
+                key={q.slug}
+                type="button"
+                onClick={() => {
+                  setSelectedQuiz(q);
+                  setQIndex(0);
+                  setAnswers({});
+                  setQuizResult(null);
+                  setError(null);
+                }}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                  selectedQuiz?.slug === q.slug
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-line bg-surface text-ink-muted hover:text-ink"
+                }`}
+              >
+                {q.title}
+              </button>
+            ))}
+          </div>
+
+          {selectedQuiz && activeQuestion && (
+            <div className="mx-auto max-w-2xl space-y-6 rounded-md border border-line bg-surface p-6 sm:p-8">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between font-mono text-[11px] text-ink-subtle">
+                  <span>
+                    Question {qIndex + 1} of {selectedQuiz.questions.length}
+                  </span>
+                  <span>
+                    {answeredCount}/{selectedQuiz.questions.length} answered
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+                  <div
+                    className="h-full bg-accent transition-all"
+                    style={{ width: `${((qIndex + 1) / selectedQuiz.questions.length) * 100}%` }}
+                  />
+                </div>
+              </div>
+
+              <h2 className="font-serif text-xl font-semibold leading-snug text-ink sm:text-2xl">
+                {activeQuestion.prompt}
+              </h2>
+
+              <div className="space-y-2">
+                {activeQuestion.options.map((opt, optIdx) => {
+                  const chosen = answers[activeQuestion.id] === optIdx;
+                  return (
+                    <button
+                      key={optIdx}
+                      type="button"
+                      onClick={() => setAnswers((prev) => ({ ...prev, [activeQuestion.id]: optIdx }))}
+                      className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left text-sm transition ${
+                        chosen
+                          ? "border-accent bg-accent-soft font-medium text-ink"
+                          : "border-line bg-canvas text-ink-muted hover:border-line-strong hover:text-ink"
+                      }`}
+                    >
+                      <span className="font-mono text-xs text-ink-subtle">
+                        {String.fromCharCode(65 + optIdx)}.
+                      </span>
+                      <span>{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <button
+                  type="button"
+                  disabled={qIndex === 0}
+                  onClick={() => setQIndex((i) => Math.max(0, i - 1))}
+                  className="sci-btn-secondary px-3 py-1.5 text-xs"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Previous
+                </button>
+                {qIndex < selectedQuiz.questions.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setQIndex((i) => Math.min(selectedQuiz.questions.length - 1, i + 1))}
+                    className="sci-btn-primary px-4 py-1.5 text-xs"
+                  >
+                    Next <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSubmitQuiz}
+                    disabled={quizSubmitting}
+                    className="sci-btn-primary px-4 py-1.5 text-xs"
+                  >
+                    {quizSubmitting ? "Grading…" : "Submit for grading"}
+                  </button>
+                )}
+              </div>
+
+              {quizResult && (
+                <div className="space-y-3 border-t border-line pt-5">
+                  <p className="font-mono text-sm font-semibold text-ink">
+                    Score: {quizResult.score} / {quizResult.total_questions} ({quizResult.percentage}%)
                   </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {q.options.map((opt, optIdx) => (
-                      <button
-                        key={optIdx}
-                        type="button"
-                        onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
-                        className={`rounded-lg border px-3 py-2 text-left text-xs ${
-                          answers[q.id] === optIdx
-                            ? "border-cyan-400 bg-cyan-500/15 text-white"
-                            : "border-slate-700 text-slate-300 hover:border-slate-500"
+                  <div className="space-y-2">
+                    {quizResult.feedback.map((f) => (
+                      <p
+                        key={f.question_id}
+                        className={`flex items-start gap-2 rounded-md border p-2.5 text-xs leading-relaxed ${
+                          f.correct
+                            ? "border-ok/30 bg-ok-soft text-ok"
+                            : "border-err/25 bg-err-soft text-err"
                         }`}
                       >
-                        {opt}
-                      </button>
+                        {f.correct ? (
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span>{f.explanation}</span>
+                      </p>
                     ))}
                   </div>
                 </div>
-              ))}
+              )}
             </div>
-            <button
-              onClick={handleSubmitQuiz}
-              disabled={quizSubmitting}
-              className="rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-6 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
-            >
-              {quizSubmitting ? "Grading..." : "Submit Quiz for Backend Grading"}
-            </button>
+          )}
+        </div>
+      )}
 
-            {quizResult && (
-              <div className="space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4">
-                <p className="text-sm font-bold text-white">
-                  Score: {quizResult.score} / {quizResult.total_questions} ({quizResult.percentage}%)
-                </p>
-                {quizResult.feedback.map((f) => (
-                  <p key={f.question_id} className="flex items-start gap-2 text-xs text-slate-200">
-                    {f.correct ? (
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    ) : (
-                      <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
-                    )}
-                    <span>{f.explanation}</span>
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-          <Cpu className="h-5 w-5 text-cyan-400" /> Hands-On Quantum Circuit Challenges (12 Gates)
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2">
+      {/* Hands-on circuit challenges */}
+      {mode === "challenges" && (
+        <div className="grid gap-5 md:grid-cols-2">
           {challenges.map((ch) => {
             const fb = challengeFeedback[ch.slug];
             const chErr = challengeErrors[ch.slug];
@@ -256,17 +335,27 @@ export default function QuizzesPage() {
             const meta = ALL_GATES.find((g) => g.gate === choice.gate) || ALL_GATES[0];
 
             return (
-              <div key={ch.slug} className="quantum-card flex flex-col justify-between space-y-3 p-5">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-indigo-300">{ch.difficulty}</span>
-                    <span className="font-mono text-slate-400">{ch.required_qubits} qubit(s)</span>
+              <div key={ch.slug} className="flex flex-col justify-between gap-4 rounded-md border border-line bg-surface p-5">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between font-mono text-[11px] text-ink-subtle">
+                    <span className="capitalize">{ch.difficulty}</span>
+                    <span>{ch.required_qubits} qubit(s)</span>
                   </div>
-                  <h3 className="text-base font-bold text-white">{ch.title}</h3>
-                  <p className="text-xs text-slate-300">{ch.description}</p>
-                  <p className="text-[11px] text-slate-400">Hint: {ch.hint}</p>
+                  <h3 className="font-serif text-lg font-semibold text-ink">{ch.title}</h3>
+                  <p className="text-xs leading-relaxed text-ink-muted">{ch.description}</p>
 
-                  <div className="space-y-2 rounded-xl border border-slate-800 bg-[#080f24] p-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowHint((prev) => ({ ...prev, [ch.slug]: !prev[ch.slug] }))}
+                    className="text-xs font-medium text-accent hover:underline"
+                  >
+                    {showHint[ch.slug] ? "Hide hint" : "Show hint"}
+                  </button>
+                  {showHint[ch.slug] && (
+                    <p className="border-l-2 border-accent pl-3 text-xs text-ink-muted">{ch.hint}</p>
+                  )}
+
+                  <div className="space-y-2 rounded border border-line bg-canvas p-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <select
                         value={choice.gate}
@@ -276,15 +365,17 @@ export default function QuizzesPage() {
                             [ch.slug]: { ...choice, gate: e.target.value as GateName },
                           }))
                         }
-                        className="rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
+                        aria-label={`Gate for ${ch.title}`}
+                        className="sci-input px-2 py-1 text-xs"
                       >
                         {ALL_GATES.filter(
                           (g) => (g.kind !== "controlled" && g.kind !== "swap") || ch.required_qubits >= 2
                         ).map((g) => (
-                          <option key={g.gate} value={g.gate}>{g.label}</option>
+                          <option key={g.gate} value={g.gate}>
+                            {g.label}
+                          </option>
                         ))}
                       </select>
-
                       {meta.kind === "controlled" && (
                         <select
                           value={choice.ctrl}
@@ -294,14 +385,16 @@ export default function QuizzesPage() {
                               [ch.slug]: { ...choice, ctrl: Number(e.target.value) },
                             }))
                           }
-                          className="rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
+                          aria-label="Control qubit"
+                          className="sci-input px-2 py-1 font-mono text-xs"
                         >
                           {Array.from({ length: ch.required_qubits }, (_, i) => (
-                            <option key={i} value={i}>ctrl q{i}</option>
+                            <option key={i} value={i}>
+                              ctrl q{i}
+                            </option>
                           ))}
                         </select>
                       )}
-
                       <select
                         value={choice.tgt}
                         onChange={(e) =>
@@ -310,13 +403,15 @@ export default function QuizzesPage() {
                             [ch.slug]: { ...choice, tgt: Number(e.target.value) },
                           }))
                         }
-                        className="rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
+                        aria-label="Target qubit"
+                        className="sci-input px-2 py-1 font-mono text-xs"
                       >
                         {Array.from({ length: ch.required_qubits }, (_, i) => (
-                          <option key={i} value={i}>tgt q{i}</option>
+                          <option key={i} value={i}>
+                            tgt q{i}
+                          </option>
                         ))}
                       </select>
-
                       {meta.kind === "swap" && (
                         <select
                           value={choice.tgt2}
@@ -326,14 +421,16 @@ export default function QuizzesPage() {
                               [ch.slug]: { ...choice, tgt2: Number(e.target.value) },
                             }))
                           }
-                          className="rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
+                          aria-label="Second SWAP qubit"
+                          className="sci-input px-2 py-1 font-mono text-xs"
                         >
                           {Array.from({ length: ch.required_qubits }, (_, i) => (
-                            <option key={i} value={i}>with q{i}</option>
+                            <option key={i} value={i}>
+                              with q{i}
+                            </option>
                           ))}
                         </select>
                       )}
-
                       {meta.kind === "rotation" && (
                         <input
                           type="number"
@@ -345,23 +442,21 @@ export default function QuizzesPage() {
                               [ch.slug]: { ...choice, theta: e.target.value },
                             }))
                           }
-                          className="w-20 rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
                           aria-label="Rotation angle radians"
+                          className="sci-input w-20 px-2 py-1 font-mono text-xs"
                         />
                       )}
-
                       <button
                         type="button"
                         onClick={() => addChallengeGate(ch)}
-                        className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500"
+                        className="sci-btn-secondary px-2 py-1 text-xs"
                       >
                         <Plus className="h-3 w-3" /> Add
                       </button>
-
                       <button
                         type="button"
                         onClick={() => setChallengeOps((prev) => ({ ...prev, [ch.slug]: [] }))}
-                        className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-xs text-slate-300"
+                        className="sci-btn-secondary px-2 py-1 text-xs"
                       >
                         <RotateCcw className="h-3 w-3" /> Reset
                       </button>
@@ -369,17 +464,21 @@ export default function QuizzesPage() {
 
                     <div className="flex flex-wrap gap-1 font-mono text-[11px]">
                       {ops.length === 0 ? (
-                        <span className="text-slate-500">
-                          No gates added yet (initial |{"0".repeat(ch.required_qubits)}⟩)
+                        <span className="text-ink-subtle">
+                          No gates yet (initial |{"0".repeat(ch.required_qubits)}⟩)
                         </span>
                       ) : (
                         ops.map((op, i) => (
                           <button
                             key={i}
                             type="button"
-                            onClick={() => removeChallengeGate(ch.slug, i)}
-                            title="Click to remove gate"
-                            className="rounded bg-slate-800 px-2 py-0.5 text-cyan-300 hover:bg-rose-900/60 hover:text-rose-200"
+                            onClick={() =>
+                              setChallengeOps((prev) => ({
+                                ...prev,
+                                [ch.slug]: (prev[ch.slug] || []).filter((_, idx) => idx !== i),
+                              }))
+                            }
+                            className="rounded border border-line bg-surface px-2 py-0.5 text-ink hover:border-err hover:text-err"
                           >
                             {op.gate.toUpperCase()}({[...op.controls, ...op.targets].join(",")}
                             {op.parameters.length > 0 ? `, θ=${op.parameters[0].toFixed(2)}` : ""}) ×
@@ -390,19 +489,26 @@ export default function QuizzesPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-1">
+                <div className="space-y-2">
                   <button
+                    type="button"
                     onClick={() => handleVerifyChallenge(ch)}
                     disabled={verifyingSlug === ch.slug}
-                    className="rounded-lg bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                    className="sci-btn-primary px-3.5 py-1.5 text-xs"
                   >
-                    {verifyingSlug === ch.slug ? "Simulating..." : "Simulate & Verify My Circuit"}
+                    {verifyingSlug === ch.slug ? "Simulating…" : "Simulate & verify"}
                   </button>
-                  {chErr && <p className="rounded-lg bg-rose-500/15 p-2 text-xs text-rose-200">{chErr}</p>}
+                  {chErr && (
+                    <p className="rounded border border-err/25 bg-err-soft p-2 text-xs text-err">
+                      {chErr}
+                    </p>
+                  )}
                   {fb && (
                     <p
-                      className={`rounded-lg p-2 text-xs ${
-                        fb.passed ? "bg-emerald-500/15 text-emerald-200" : "bg-amber-500/15 text-amber-200"
+                      className={`rounded border p-2 text-xs ${
+                        fb.passed
+                          ? "border-ok/30 bg-ok-soft text-ok"
+                          : "border-warn/30 bg-warn-soft text-warn"
                       }`}
                     >
                       {fb.feedback}
@@ -413,7 +519,7 @@ export default function QuizzesPage() {
             );
           })}
         </div>
-      </section>
+      )}
     </div>
   );
 }

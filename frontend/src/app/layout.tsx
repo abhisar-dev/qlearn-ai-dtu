@@ -1,17 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/Navbar";
 import PwaRegister from "@/components/PwaRegister";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space" });
-const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-sans",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-newsreader",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-mono",
+});
 
 export const metadata: Metadata = {
-  title: "QLearn Studio — Interactive Quantum Algorithm Workbench",
+  title: "QLearn AI — Interactive Quantum Computing Workbench",
   description:
-    "Build quantum circuits up to 8 qubits, solve real-world QAOA/VQE optimization problems, run Noise Lab experiments on Qiskit Aer, and learn with QT in 5 languages.",
+    "Hardware-free quantum computing education and simulation platform powered by Qiskit Aer, canonical Circuit IR v1, interactive essays, and context-grounded QT mentoring.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -23,8 +37,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b10",
+  themeColor: "#fafafa",
 };
+
+const themeInitScript = `try{if(localStorage.getItem('qlearn-theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -32,8 +48,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`dark ${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-[#0b0b10] text-zinc-100 antialiased">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plexSans.variable} ${newsreader.variable} ${plexMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen bg-canvas text-ink antialiased">
         <PwaRegister />
         <AppShell>{children}</AppShell>
       </body>

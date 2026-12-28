@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Award, BookOpen, Cpu, ExternalLink, Pencil, Sparkles, Trash2, Trophy } from "lucide-react";
+import { Award, CheckCircle2, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { api, ApiError, getStoredUser, saveAuth } from "@/lib/api";
-import type { SavedCircuit } from "@/lib/types";
+import type { LessonSummary, SavedCircuit } from "@/lib/types";
 
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [authed, setAuthed] = useState(false);
   const [progress, setProgress] = useState<Awaited<ReturnType<typeof api.getProgress>> | null>(null);
+  const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [circuits, setCircuits] = useState<SavedCircuit[]>([]);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
@@ -23,15 +24,20 @@ export default function DashboardPage() {
       return;
     }
     try {
-      const [progRes, circRes] = await Promise.all([api.getProgress(), api.getCircuits()]);
+      const [progRes, circRes, lessonRes] = await Promise.all([
+        api.getProgress(),
+        api.getCircuits(),
+        api.getLessons(),
+      ]);
       setProgress(progRes);
       setCircuits(circRes.circuits);
+      setLessons(lessonRes.lessons);
       setAuthed(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setAuthed(false);
       } else {
-        setError(err instanceof Error ? err.message : "Could not load dashboard.");
+        setError(err instanceof Error ? err.message : "Could not load progress.");
       }
     } finally {
       setLoading(false);
@@ -67,9 +73,7 @@ export default function DashboardPage() {
     try {
       const res = await api.updateMe({ learner_level: level });
       saveAuth(undefined, res.user);
-      if (progress) {
-        setProgress({ ...progress, user: res.user });
-      }
+      if (progress) setProgress({ ...progress, user: res.user });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update learner level.");
     }
@@ -79,28 +83,23 @@ export default function DashboardPage() {
     try {
       const res = await api.updateMe({ public_passport_enabled: enabled });
       saveAuth(undefined, res.user);
-      if (progress) {
-        setProgress({ ...progress, user: res.user });
-      }
+      if (progress) setProgress({ ...progress, user: res.user });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update Skill Passport sharing setting.");
+      setError(err instanceof Error ? err.message : "Could not update Skill Passport setting.");
     }
   };
 
-  if (loading) return <p className="text-sm text-slate-400">Loading your quantum dashboard...</p>;
+  if (loading) return <p className="text-sm text-ink-muted">Loading progress…</p>;
 
   if (!authed) {
     return (
-      <div className="quantum-card mx-auto max-w-lg space-y-4 p-8 text-center">
-        <h1 className="text-2xl font-bold text-white">Sign in to view your Dashboard</h1>
-        <p className="text-sm text-slate-400">
-          Track completed lessons, saved quantum circuits, quiz attempts, and personalized next-step recommendations.
+      <div className="mx-auto max-w-md space-y-4 rounded-md border border-line bg-surface p-8 text-center">
+        <h1 className="font-serif text-2xl font-semibold text-ink">Sign in to track progress</h1>
+        <p className="text-sm leading-relaxed text-ink-muted">
+          Persist completed curriculum modules, saved Circuit IR v1 experiments, backend-graded quizzes, and personalized recommendations.
         </p>
-        <Link
-          href="/auth"
-          className="inline-block rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-6 py-2.5 text-sm font-semibold text-white"
-        >
-          Sign In / Register
+        <Link href="/auth" className="sci-btn-primary inline-flex px-5 py-2 text-sm">
+          Sign in or register
         </Link>
       </div>
     );
@@ -108,164 +107,175 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white">
-            Welcome back, {progress?.user.full_name}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+        <div className="space-y-1">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+            Learner Progress
+          </p>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
+            {progress?.user.full_name}
           </h1>
-          <p className="text-sm text-slate-400">
-            Your progress is persisted in the QLearn AI database and powers your next-step recommendations.
+          <p className="text-xs text-ink-muted">
+            All metrics and recommendations come directly from your persisted database records.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {progress && (
             <select
               value={progress.user.learner_level}
-              onChange={(e) => handleLevelChange(e.target.value as "beginner" | "intermediate" | "advanced")}
-              className="rounded-xl border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-slate-200"
+              onChange={(e) =>
+                handleLevelChange(e.target.value as "beginner" | "intermediate" | "advanced")
+              }
               aria-label="Learner level preference"
+              className="sci-input px-2.5 py-1.5 text-xs"
             >
               <option value="beginner">Level: Beginner</option>
               <option value="intermediate">Level: Intermediate</option>
               <option value="advanced">Level: Advanced</option>
             </select>
           )}
-          <Link href="/circuit-lab" className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950">
+          <Link href="/circuit-lab" className="sci-btn-primary px-3.5 py-1.5 text-xs">
             Open Circuit Lab
           </Link>
-          <Link href="/mentor" className="rounded-xl border border-indigo-500/40 px-4 py-2 text-xs font-semibold text-indigo-200">
-            Ask QT Mentor
-          </Link>
         </div>
-      </div>
+      </header>
 
-      {error && <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
-
-      {progress && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="quantum-card p-5">
-            <p className="text-xs text-slate-400">Lessons Completed</p>
-            <p className="mt-1 text-2xl font-bold text-cyan-300">
-              {progress.summary.lessons_completed} / {progress.summary.total_lessons}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">{progress.summary.completion_percentage}% complete</p>
-          </div>
-          <div className="quantum-card p-5">
-            <p className="text-xs text-slate-400">Saved Circuits</p>
-            <p className="mt-1 text-2xl font-bold text-indigo-300">{circuits.length}</p>
-            <p className="mt-1 text-[11px] text-slate-400">Stored in Canonical Circuit IR v1</p>
-          </div>
-          <div className="quantum-card p-5">
-            <p className="text-xs text-slate-400">Average Quiz Score</p>
-            <p className="mt-1 text-2xl font-bold text-violet-300">
-              {progress.summary.average_quiz_score !== null ? `${progress.summary.average_quiz_score}%` : "—"}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">{progress.summary.quizzes_taken} attempt(s)</p>
-          </div>
-          <div className="quantum-card p-5">
-            <p className="text-xs text-slate-400">Challenges Passed</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-300">
-              {progress.summary.challenges_passed} / {progress.summary.total_challenges}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">Verified on Qiskit Aer</p>
-          </div>
-        </div>
+      {error && (
+        <p className="rounded-md border border-err/25 bg-err-soft p-3 text-xs text-err">{error}</p>
       )}
 
       {progress && (
-        <section className="quantum-card flex flex-wrap items-center justify-between gap-4 border-cyan-500/30 p-5">
+        <dl className="grid divide-y divide-line overflow-hidden rounded-md border border-line bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+          <div className="p-4">
+            <dt className="text-xs text-ink-subtle">Lessons completed</dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold text-ink">
+              {progress.summary.lessons_completed} / {progress.summary.total_lessons}
+            </dd>
+            <p className="mt-0.5 text-[11px] text-ink-muted">
+              {progress.summary.completion_percentage}% complete
+            </p>
+          </div>
+          <div className="p-4">
+            <dt className="text-xs text-ink-subtle">Saved circuits</dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold text-ink">{circuits.length}</dd>
+            <p className="mt-0.5 text-[11px] text-ink-muted">Canonical Circuit IR v1</p>
+          </div>
+          <div className="p-4">
+            <dt className="text-xs text-ink-subtle">Average quiz score</dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold text-ink">
+              {progress.summary.average_quiz_score !== null ? `${progress.summary.average_quiz_score}%` : "—"}
+            </dd>
+            <p className="mt-0.5 text-[11px] text-ink-muted">
+              {progress.summary.quizzes_taken} attempt(s)
+            </p>
+          </div>
+          <div className="p-4">
+            <dt className="text-xs text-ink-subtle">Challenges passed</dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold text-ink">
+              {progress.summary.challenges_passed} / {progress.summary.total_challenges}
+            </dd>
+            <p className="mt-0.5 text-[11px] text-ink-muted">Verified on Qiskit Aer</p>
+          </div>
+        </dl>
+      )}
+
+      {/* PennyLane-inspired visual curriculum topic map */}
+      {lessons.length > 0 && (
+        <section className="space-y-3 rounded-md border border-line bg-surface p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-serif text-lg font-semibold text-ink">Learning map</h2>
+            <Link href="/learn" className="text-xs font-medium text-accent hover:underline">
+              Open curriculum →
+            </Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {lessons.map((l) => {
+              const done = l.status === "completed";
+              return (
+                <Link
+                  key={l.slug}
+                  href={`/learn/${l.slug}`}
+                  className={`flex items-center justify-between gap-2 rounded border px-3 py-2 text-xs transition ${
+                    done
+                      ? "border-ok/30 bg-ok-soft text-ok"
+                      : "border-line bg-canvas text-ink-muted hover:border-line-strong hover:text-ink"
+                  }`}
+                >
+                  <span className="truncate">
+                    <span className="mr-1.5 font-mono opacity-70">{String(l.order_index).padStart(2, "0")}</span>
+                    {l.title}
+                  </span>
+                  {done && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Opt-in Skill Passport control */}
+      {progress && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-surface p-5">
           <div className="space-y-1">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-              <Award className="h-4 w-4 text-cyan-400" />
-              Verified Quantum Proof-of-Work Skill Passport
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+              <Award className="h-4 w-4 text-accent" />
+              Verified Skill Passport (HMAC-SHA256)
             </h2>
-            <p className="text-xs text-slate-400">
-              Share your completed lessons, quiz scores, and Qiskit Aer challenges with a server-signed HMAC-SHA256 integrity digest. Off by default for privacy.
+            <p className="text-xs text-ink-muted">
+              Privacy-first credential — private by default. Enable public sharing only if you want to share a link.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-200">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
               <input
                 type="checkbox"
                 checked={Boolean(progress.user.public_passport_enabled)}
                 onChange={(e) => handleTogglePassport(e.target.checked)}
               />
-              Public Sharing {progress.user.public_passport_enabled ? "On" : "Off"}
+              Public sharing {progress.user.public_passport_enabled ? "on" : "off"}
             </label>
-            <Link
-              href={`/passport/${progress.user.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3.5 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20"
-            >
-              View Passport <ExternalLink className="h-3.5 w-3.5" />
+            <Link href={`/passport/${progress.user.id}`} className="sci-btn-secondary px-3 py-1.5 text-xs">
+              View passport <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
         </section>
       )}
 
-      {progress && progress.recommendations.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-            <Sparkles className="h-5 w-5 text-cyan-400" />
-            Recommended Next Steps
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {progress.recommendations.map((rec, i) => (
-              <Link
-                key={i}
-                href={rec.href}
-                className="quantum-card flex flex-col justify-between p-5 hover:border-cyan-400/50"
-              >
-                <div>
-                  <span className="rounded bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-cyan-300">
-                    {rec.type.replace("_", " ")}
-                  </span>
-                  <h3 className="mt-2 text-sm font-bold text-white">{rec.title}</h3>
-                  <p className="mt-1 text-xs text-slate-400">{rec.reason}</p>
-                </div>
-                <span className="mt-3 text-xs font-semibold text-cyan-400">Go now →</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
+      {/* Saved Circuits & Recent Quizzes */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="quantum-card space-y-4 p-5">
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Cpu className="h-4 w-4 text-cyan-400" />
-            Your Saved Circuits
-          </h2>
+        <section className="space-y-3 rounded-md border border-line bg-surface p-5">
+          <h2 className="font-serif text-lg font-semibold text-ink">Saved circuits</h2>
           {circuits.length === 0 ? (
-            <p className="text-xs text-slate-400">
-              No saved circuits yet. Build one in{" "}
-              <Link href="/circuit-lab" className="text-cyan-400 underline">
+            <p className="text-xs text-ink-muted">
+              No saved circuits yet. Build and save one in{" "}
+              <Link href="/circuit-lab" className="text-accent underline">
                 Circuit Lab
               </Link>
               .
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-line">
               {circuits.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#080f24] p-3"
-                >
+                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   {renamingId === c.id ? (
                     <div className="flex flex-1 items-center gap-2">
                       <input
                         value={renameText}
                         onChange={(e) => setRenameText(e.target.value)}
-                        className="flex-1 rounded border border-slate-700 bg-[#060b19] px-2 py-1 text-xs text-white"
+                        aria-label="New circuit name"
+                        className="sci-input flex-1 px-2 py-1 text-xs"
                       />
                       <button
+                        type="button"
                         onClick={() => handleRenameSubmit(c.id)}
-                        className="rounded bg-cyan-500 px-2.5 py-1 text-xs font-semibold text-slate-950"
+                        className="sci-btn-primary px-2.5 py-1 text-xs"
                       >
                         Save
                       </button>
                       <button
+                        type="button"
                         onClick={() => setRenamingId(null)}
-                        className="text-xs text-slate-400"
+                        className="text-xs text-ink-subtle hover:text-ink"
                       >
                         Cancel
                       </button>
@@ -273,34 +283,36 @@ export default function DashboardPage() {
                   ) : (
                     <>
                       <div>
-                        <p className="text-sm font-semibold text-white">{c.name}</p>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm font-medium text-ink">{c.name}</p>
+                        <p className="font-mono text-[11px] text-ink-subtle">
                           {c.qubits} qubits · {c.gate_count} gates
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <Link
                           href={`/circuit-lab?circuit_id=${encodeURIComponent(c.id)}`}
-                          className="rounded-lg bg-indigo-600/80 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                          className="sci-btn-secondary px-2.5 py-1 text-xs"
                         >
                           Open
                         </Link>
                         <button
+                          type="button"
                           onClick={() => {
                             setRenamingId(c.id);
                             setRenameText(c.name);
                           }}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-cyan-300"
                           aria-label={`Rename ${c.name}`}
+                          className="rounded p-1.5 text-ink-subtle hover:bg-subtle hover:text-ink"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(c.id)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
                           aria-label={`Delete ${c.name}`}
+                          className="rounded p-1.5 text-ink-subtle hover:bg-err-soft hover:text-err"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </>
@@ -311,40 +323,44 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="quantum-card space-y-4 p-5">
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Trophy className="h-4 w-4 text-amber-400" />
-            Recent Quiz Attempts
-          </h2>
+        <section className="space-y-3 rounded-md border border-line bg-surface p-5">
+          <h2 className="font-serif text-lg font-semibold text-ink">Recent quiz attempts</h2>
           {!progress || progress.recent_quiz_attempts.length === 0 ? (
-            <p className="text-xs text-slate-400">
-              No quiz attempts yet. Try a checkpoint in{" "}
-              <Link href="/quizzes" className="text-cyan-400 underline">
-                Quizzes & Challenges
+            <p className="text-xs text-ink-muted">
+              No quiz attempts yet. Start a checkpoint in{" "}
+              <Link href="/quizzes" className="text-accent underline">
+                Quizzes &amp; Challenges
               </Link>
               .
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-line">
               {progress.recent_quiz_attempts.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080f24] p-3 text-xs"
-                >
-                  <span className="font-semibold capitalize text-white">
+                <div key={a.id} className="flex items-center justify-between py-2.5 text-xs">
+                  <span className="font-medium capitalize text-ink">
                     {a.quiz_slug.replace(/-/g, " ")}
                   </span>
-                  <span className="font-mono text-cyan-300">
+                  <span className="font-mono text-ink-muted">
                     {a.score}/{a.total_questions} ({a.percentage}%)
                   </span>
                 </div>
               ))}
             </div>
           )}
-          <Link href="/learn" className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:underline">
-            <BookOpen className="h-3.5 w-3.5" />
-            Browse all {progress?.summary.total_lessons ?? 11} curriculum lessons →
-          </Link>
+
+          {progress && progress.recommendations.length > 0 && (
+            <div className="space-y-2 border-t border-line pt-4">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-ink-subtle">
+                Recommended next
+              </p>
+              {progress.recommendations.slice(0, 3).map((rec, i) => (
+                <Link key={i} href={rec.href} className="block text-xs hover:text-accent">
+                  <span className="font-medium text-ink hover:text-accent">{rec.title} →</span>
+                  <span className="block text-ink-muted">{rec.reason}</span>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>

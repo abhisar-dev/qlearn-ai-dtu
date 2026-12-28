@@ -40,7 +40,7 @@ export default function BlochSphere3D({
   const cy = size / 2;
   const r = size * 0.36;
 
-  // Project 3D Bloch coordinates (x=front, y=right, z=up) with user yaw/pitch
+  // Right-handed SO(3) projection: x=front, y=right, z=up
   const project = (bx: number, by: number, bz: number): [number, number, number] => {
     const cyaw = Math.cos(yaw);
     const syaw = Math.sin(yaw);
@@ -116,8 +116,9 @@ export default function BlochSphere3D({
               setYaw(DEFAULT_YAW);
               setPitch(DEFAULT_PITCH);
             }}
-            title="Reset camera"
-            className="absolute right-1 top-1 rounded-lg border border-white/10 bg-[#12121a] p-1.5 text-zinc-400 hover:border-emerald-400/50 hover:text-emerald-300"
+            title="Reset viewpoint"
+            aria-label="Reset Bloch sphere viewpoint"
+            className="absolute right-0 top-0 rounded border border-line bg-surface p-1 text-ink-subtle hover:bg-subtle hover:text-ink"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -134,55 +135,108 @@ export default function BlochSphere3D({
           aria-label={label || "Interactive 3D Bloch sphere"}
         >
           <defs>
-            <radialGradient id={gradientId} cx="38%" cy="32%" r="65%">
-              <stop offset="0%" stopColor="rgba(16,185,129,0.18)" />
-              <stop offset="70%" stopColor="rgba(24,24,36,0.28)" />
-              <stop offset="100%" stopColor="rgba(11,11,16,0.62)" />
+            <radialGradient id={gradientId} cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="var(--bloch-fill-a)" />
+              <stop offset="100%" stopColor="var(--bloch-fill-b)" />
             </radialGradient>
           </defs>
-          <circle cx={cx} cy={cy} r={r} fill={`url(#${gradientId})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-          <polyline points={meridianXZ} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" />
-          <polyline points={meridianYZ} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" />
-          <polyline points={equator} fill="none" stroke="rgba(16,185,129,0.45)" strokeWidth="1.1" strokeDasharray="3 2" />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={`url(#${gradientId})`}
+            stroke="var(--bloch-stroke)"
+            strokeWidth="1"
+          />
+          <polyline points={meridianXZ} fill="none" stroke="var(--bloch-meridian)" strokeWidth="0.9" />
+          <polyline points={meridianYZ} fill="none" stroke="var(--bloch-meridian)" strokeWidth="0.9" />
+          <polyline
+            points={equator}
+            fill="none"
+            stroke="var(--bloch-equator)"
+            strokeWidth="1.05"
+            strokeDasharray="3 2"
+          />
 
-          {/* Axes */}
-          <line x1={axX1} y1={axY1} x2={axX2} y2={axY2} stroke="rgba(192,132,252,0.5)" strokeWidth="1" />
-          <line x1={ayX1} y1={ayY1} x2={ayX2} y2={ayY2} stroke="rgba(16,185,129,0.5)" strokeWidth="1" />
-          <line x1={azX1} y1={azY1} x2={azX2} y2={azY2} stroke="rgba(245,158,11,0.5)" strokeWidth="1" />
+          {/* Orthogonal axes */}
+          <line x1={axX1} y1={axY1} x2={axX2} y2={axY2} stroke="var(--bloch-stroke)" strokeWidth="0.9" />
+          <line x1={ayX1} y1={ayY1} x2={ayX2} y2={ayY2} stroke="var(--bloch-stroke)" strokeWidth="0.9" />
+          <line x1={azX1} y1={azY1} x2={azX2} y2={azY2} stroke="var(--bloch-stroke)" strokeWidth="0.9" />
 
-          {/* Labels */}
-          <text x={zpX} y={zpY} textAnchor="middle" dominantBaseline="central" fill="#cbd5e1" fontSize={size < 160 ? 9 : 11} fontFamily="monospace">
+          {/* Axis labels */}
+          <text
+            x={zpX}
+            y={zpY}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="var(--ink)"
+            fontSize={size < 160 ? 9 : 11}
+            fontFamily="var(--font-plex-mono), monospace"
+          >
             |0⟩
           </text>
-          <text x={zmX} y={zmY} textAnchor="middle" dominantBaseline="central" fill="#94a3b8" fontSize={size < 160 ? 9 : 11} fontFamily="monospace">
+          <text
+            x={zmX}
+            y={zmY}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="var(--ink-muted)"
+            fontSize={size < 160 ? 9 : 11}
+            fontFamily="var(--font-plex-mono), monospace"
+          >
             |1⟩
           </text>
-          <text x={xpX} y={xpY} textAnchor="middle" dominantBaseline="central" fill="#fb7185" fontSize={size < 160 ? 8 : 10} fontFamily="monospace">
+          <text
+            x={xpX}
+            y={xpY}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="var(--ink-muted)"
+            fontSize={size < 160 ? 8 : 10}
+            fontFamily="var(--font-plex-mono), monospace"
+          >
             X
           </text>
-          <text x={ypX} y={ypY} textAnchor="middle" dominantBaseline="central" fill="#34d399" fontSize={size < 160 ? 8 : 10} fontFamily="monospace">
+          <text
+            x={ypX}
+            y={ypY}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="var(--ink-muted)"
+            fontSize={size < 160 ? 8 : 10}
+            fontFamily="var(--font-plex-mono), monospace"
+          >
             Y
           </text>
 
-          {/* State vector arrow */}
+          {/* Reduced Bloch vector */}
           {computedR > 0.03 ? (
             <>
-              <line x1={cx} y1={cy} x2={tipX} y2={tipY} stroke="#facc15" strokeWidth={size < 160 ? 2.4 : 3} strokeLinecap="round" />
-              <circle cx={tipX} cy={tipY} r={size < 160 ? 4 : 5} fill="#facc15" />
+              <line
+                x1={cx}
+                y1={cy}
+                x2={tipX}
+                y2={tipY}
+                stroke="var(--bloch-vec)"
+                strokeWidth={size < 160 ? 2.2 : 2.6}
+                strokeLinecap="round"
+              />
+              <circle cx={tipX} cy={tipY} r={size < 160 ? 3.5 : 4.5} fill="var(--bloch-vec)" />
             </>
           ) : (
-            <circle cx={cx} cy={cy} r={size < 160 ? 5 : 6.5} fill="#f59e0b" />
+            <circle cx={cx} cy={cy} r={size < 160 ? 4.5 : 5.5} fill="var(--warn)" />
           )}
         </svg>
       </div>
       {isCollapsed && (
-        <p className="mt-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-center text-[10px] leading-snug text-amber-200">
-          Maximally entangled — vector collapsed to centre (|r| = {computedR.toFixed(2)}).
+        <p className="mt-1.5 rounded border border-warn/25 bg-warn-soft px-2 py-1 text-center text-[10px] leading-snug text-warn">
+          Maximally entangled — reduced vector at origin (|r| = {computedR.toFixed(2)}).
         </p>
       )}
       {purity !== undefined && (
-        <p className="mt-1 font-mono text-[10px] text-slate-400">
-          ({(Math.abs(x) < 0.005 ? 0 : x).toFixed(2)}, {(Math.abs(y) < 0.005 ? 0 : y).toFixed(2)}, {(Math.abs(z) < 0.005 ? 0 : z).toFixed(2)}) · |r|={computedR.toFixed(2)} · P={purity.toFixed(2)}
+        <p className="mt-1 font-mono text-[10px] text-ink-subtle">
+          ({(Math.abs(x) < 0.005 ? 0 : x).toFixed(2)}, {(Math.abs(y) < 0.005 ? 0 : y).toFixed(2)},{" "}
+          {(Math.abs(z) < 0.005 ? 0 : z).toFixed(2)}) · |r|={computedR.toFixed(2)} · P={purity.toFixed(2)}
         </p>
       )}
     </div>

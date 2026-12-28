@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Atom } from "lucide-react";
 import { api, saveAuth } from "@/lib/api";
 
 function AuthPageContent() {
@@ -15,6 +14,7 @@ function AuthPageContent() {
       setMode("register");
     }
   }, [searchParams]);
+
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -41,32 +41,42 @@ function AuthPageContent() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-8">
-      <div className="quantum-card p-8">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 text-slate-950">
-            <Atom className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-xl font-bold text-white">
-              {mode === "login" ? "Sign in to QLearn AI" : "Create your QLearn AI account"}
-            </h1>
-            <p className="text-xs text-slate-400">Save circuits, track lessons, and earn quiz scores.</p>
-          </div>
+    <div className="mx-auto max-w-md py-10">
+      <div className="sci-panel p-8">
+        <div className="mb-6 space-y-1">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+            QLearn AI Account
+          </p>
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">
+            {mode === "login" ? "Sign in to QLearn AI" : "Create your account"}
+          </h1>
+          <p className="text-xs leading-relaxed text-ink-muted">
+            Save circuits, track completed modules, and record verified quiz scores.
+          </p>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#080f24] p-1 text-xs font-semibold">
+        <div className="mb-6 grid grid-cols-2 rounded-md border border-line bg-subtle p-0.5 text-xs font-medium">
           <button
             type="button"
-            onClick={() => setMode("login")}
-            className={`rounded-lg py-2 ${mode === "login" ? "bg-indigo-600 text-white" : "text-slate-400"}`}
+            onClick={() => {
+              setMode("login");
+              setError(null);
+            }}
+            className={`rounded py-1.5 transition ${
+              mode === "login" ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
+            }`}
           >
             Sign In
           </button>
           <button
             type="button"
-            onClick={() => setMode("register")}
-            className={`rounded-lg py-2 ${mode === "register" ? "bg-indigo-600 text-white" : "text-slate-400"}`}
+            onClick={() => {
+              setMode("register");
+              setError(null);
+            }}
+            className={`rounded py-1.5 transition ${
+              mode === "register" ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
+            }`}
           >
             Register
           </button>
@@ -75,52 +85,66 @@ function AuthPageContent() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "register" && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Full Name</label>
+              <label htmlFor="auth-full-name" className="mb-1 block text-xs font-medium text-ink">
+                Full Name
+              </label>
               <input
+                id="auth-full-name"
                 type="text"
                 required
                 minLength={2}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
+                className="sci-input w-full px-3 py-2 text-sm"
                 placeholder="e.g. Aarav Sharma"
               />
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Email Address</label>
+            <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-ink">
+              Email Address
+            </label>
             <input
+              id="auth-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
+              className="sci-input w-full px-3 py-2 text-sm"
               placeholder="student@college.edu"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Password</label>
+            <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-ink">
+              Password
+            </label>
             <input
+              id="auth-password"
               type="password"
               required
               minLength={8}
               maxLength={72}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
+              className="sci-input w-full px-3 py-2 text-sm"
               placeholder="8–72 characters"
             />
           </div>
 
           {mode === "register" && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Starting Level</label>
+              <label htmlFor="auth-level" className="mb-1 block text-xs font-medium text-ink">
+                Starting Level
+              </label>
               <select
+                id="auth-level"
                 value={learnerLevel}
                 onChange={(e) => setLearnerLevel(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-sm text-white"
+                className="sci-input w-full px-3 py-2 text-sm"
               >
                 <option value="beginner">Beginner (New to Quantum)</option>
                 <option value="intermediate">Intermediate (Knows Qubits & Gates)</option>
@@ -129,13 +153,13 @@ function AuthPageContent() {
             </div>
           )}
 
-          {error && <p className="rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-300">{error}</p>}
+          {error && (
+            <p className="rounded-md border border-err/30 bg-err-soft px-3 py-2 text-xs text-err" role="alert">
+              {error}
+            </p>
+          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-          >
+          <button type="submit" disabled={loading} className="sci-btn-primary w-full py-2.5 text-sm">
             {loading ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
           </button>
         </form>
@@ -146,7 +170,7 @@ function AuthPageContent() {
 
 export default function AuthPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-slate-400">Loading authentication...</p>}>
+    <Suspense fallback={<p className="py-10 text-center text-sm text-ink-muted">Loading authentication...</p>}>
       <AuthPageContent />
     </Suspense>
   );

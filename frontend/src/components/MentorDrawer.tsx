@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bot, Cpu, Play, Send, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Bot, Play, Send, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { api, getStoredUser } from "@/lib/api";
 import type { CircuitIR, MentorLanguage, MentorResponse, SimulationResult } from "@/lib/types";
 
@@ -12,6 +12,7 @@ interface MentorDrawerProps {
   lessonSlug?: string;
   defaultQuestion?: string;
   staleCircuit?: boolean;
+  compact?: boolean;
 }
 
 /** Safe minimal inline markdown renderer (no dangerouslySetInnerHTML). */
@@ -20,14 +21,14 @@ function renderSafeInline(text: string) {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-semibold text-ink">
           {part.slice(2, -2)}
         </strong>
       );
     }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return (
-        <code key={idx} className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[11px] text-cyan-300">
+        <code key={idx} className="rounded bg-subtle px-1 py-0.5 font-mono text-[11px] text-ink">
           {part.slice(1, -1)}
         </code>
       );
@@ -36,10 +37,10 @@ function renderSafeInline(text: string) {
   });
 }
 
-function ModeBadge({ mode, label }: { mode: string; label: string }) {
+function ModeLine({ mode, label }: { mode: string; label: string }) {
   if (mode === "security_guardrail") {
     return (
-      <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-amber-300">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-warn">
         <ShieldAlert className="h-3.5 w-3.5" />
         <span>{label}</span>
       </div>
@@ -47,14 +48,14 @@ function ModeBadge({ mode, label }: { mode: string; label: string }) {
   }
   if (mode === "live_llm") {
     return (
-      <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-emerald-300">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-ok">
         <Sparkles className="h-3.5 w-3.5" />
         <span>{label}</span>
       </div>
     );
   }
   return (
-    <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-cyan-300">
+    <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-accent">
       <ShieldCheck className="h-3.5 w-3.5" />
       <span>{label}</span>
     </div>
@@ -67,6 +68,7 @@ export default function MentorDrawer({
   lessonSlug,
   defaultQuestion = "",
   staleCircuit = false,
+  compact = false,
 }: MentorDrawerProps) {
   const [question, setQuestion] = useState(defaultQuestion);
   const [level, setLevel] = useState<"beginner" | "intermediate" | "advanced">("beginner");
@@ -102,10 +104,10 @@ export default function MentorDrawer({
               mode: h.mode,
               mode_label:
                 h.mode === "live_llm"
-                  ? "Saved Live AI Mentor Reply"
+                  ? "Saved Live AI Reply"
                   : h.mode === "security_guardrail"
-                  ? "QT Safety & Grounding Guardrail"
-                  : "Saved Offline Grounded Reply",
+                  ? "QT Safety Guardrail"
+                  : "Saved Grounded Reply",
               grounded_on_simulation: false,
               injection_blocked: h.mode === "security_guardrail",
             },
@@ -166,30 +168,28 @@ export default function MentorDrawer({
   };
 
   return (
-    <div className="quantum-card flex flex-col p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/20 text-cyan-300">
-            <Bot className="h-4 w-4" />
-          </span>
-          <div>
-            <h3 className="text-sm font-semibold text-white">QT — AI Quantum Mentor</h3>
-            <p className="text-[11px] text-slate-400">
+    <div className="flex flex-col rounded-md border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Bot className="h-4 w-4 shrink-0 text-accent" />
+          <div className="min-w-0">
+            <h3 className="text-xs font-semibold text-ink">QT Tutor</h3>
+            <p className="truncate text-[11px] text-ink-subtle">
               {simulationId && !staleCircuit
-                ? "Grounded on your active circuit & real Qiskit Aer output"
+                ? "Grounded on latest Aer output"
                 : staleCircuit
-                ? "Circuit edited — re-run simulation to ground QT on updated outputs"
+                ? "Re-run simulation to refresh grounding"
                 : circuit
-                ? "Connected to your active Circuit IR"
-                : "Ask any quantum computing question"}
+                ? "Connected to active Circuit IR"
+                : "Step-by-step quantum guidance"}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value as MentorLanguage)}
-            className="rounded-lg border border-slate-700 bg-[#080f24] px-2 py-1 text-xs text-cyan-200"
+            className="sci-input px-1.5 py-1 text-[11px]"
             aria-label="QT mentor language"
           >
             <option value="en">EN</option>
@@ -201,7 +201,7 @@ export default function MentorDrawer({
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value as "beginner" | "intermediate" | "advanced")}
-            className="rounded-lg border border-slate-700 bg-[#080f24] px-2.5 py-1 text-xs text-slate-200"
+            className="sci-input px-1.5 py-1 text-[11px]"
             aria-label="Learner level"
           >
             <option value="beginner">Beginner</option>
@@ -213,7 +213,8 @@ export default function MentorDrawer({
               type="button"
               onClick={handleClearHistory}
               title="Clear conversation history"
-              className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+              aria-label="Clear conversation history"
+              className="rounded border border-line p-1 text-ink-subtle hover:bg-subtle hover:text-err"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -221,58 +222,78 @@ export default function MentorDrawer({
         </div>
       </div>
 
-      <div className="mb-3 max-h-96 space-y-3 overflow-y-auto pr-1">
+      <div
+        className={`sci-scroll space-y-3 overflow-y-auto px-3.5 py-3 ${
+          compact ? "max-h-72" : "max-h-[420px]"
+        }`}
+      >
         {history.length === 0 && (
-          <div className="rounded-xl border border-slate-800 bg-[#080f24] p-3 text-xs text-slate-400">
-            Try asking: &ldquo;Why do I get 00 and 11 in my Bell circuit?&rdquo;, &ldquo;Explain superposition&rdquo;, &ldquo;Show me Grover&apos;s algorithm&rdquo;, or &ldquo;What is decoherence?&rdquo;
+          <div className="space-y-2 border-l-2 border-line pl-3 text-xs leading-relaxed text-ink-muted">
+            <p>Ask QT to check your intuition, derive a state transition, or inspect your actual counts.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Why 00 and 11 in Bell?",
+                "Explain superposition",
+                "Show Grover's search",
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => setQuestion(prompt)}
+                  className="rounded border border-line bg-subtle px-2 py-1 text-[11px] text-ink hover:border-accent hover:text-accent"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
           </div>
         )}
+
         {history.map((item, idx) => (
-          <div key={idx} className="space-y-2">
-            <div className="ml-8 rounded-xl bg-indigo-600/30 px-3 py-2 text-xs text-indigo-100">
+          <div key={idx} className="space-y-2 border-b border-line pb-3 last:border-b-0 last:pb-0">
+            <p className="rounded bg-subtle px-3 py-1.5 text-xs font-medium text-ink">
               {item.q}
-            </div>
-            <div className="mr-2 rounded-xl border border-cyan-500/20 bg-[#080f24] p-3 text-xs text-slate-200">
-              <ModeBadge mode={item.res.mode} label={item.res.mode_label} />
-              <div className="space-y-1.5 whitespace-pre-line leading-relaxed">
+            </p>
+            <div className="space-y-1.5 text-xs leading-relaxed text-ink-muted">
+              <ModeLine mode={item.res.mode} label={item.res.mode_label} />
+              <div className="space-y-1 whitespace-pre-line">
                 {item.res.answer.split("\n").map((line, i) => (
                   <p key={i}>{renderSafeInline(line)}</p>
                 ))}
               </div>
               {item.res.learning_steps.length > 0 && (
-                <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-indigo-200">
+                <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-ink">
                   {item.res.learning_steps.map((s, i) => (
                     <li key={i}>{renderSafeInline(s)}</li>
                   ))}
                 </ol>
               )}
               {item.res.suggested_circuit && (
-                <div className="mt-3 rounded-lg border border-indigo-500/30 bg-indigo-950/30 p-2.5">
+                <div className="mt-2 rounded border border-line bg-subtle p-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-200">
-                      <Cpu className="h-3.5 w-3.5 text-cyan-400" />
-                      Suggested Circuit: {item.res.suggested_circuit.title}
+                    <span className="text-[11px] font-semibold text-ink">
+                      Suggested: {item.res.suggested_circuit.title}
                     </span>
-                    <div className="flex gap-2">
+                    <div className="flex gap-1.5">
                       <button
                         type="button"
                         disabled={inlineRunningIdx === idx}
                         onClick={() => handleRunSuggested(idx, item.res.suggested_circuit!.circuit_ir)}
-                        className="inline-flex items-center gap-1 rounded bg-cyan-500 px-2.5 py-1 text-[10px] font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                        className="sci-btn-primary px-2 py-1 text-[10px]"
                       >
                         <Play className="h-3 w-3" />
-                        {inlineRunningIdx === idx ? "Running..." : "Run Here"}
+                        {inlineRunningIdx === idx ? "Running..." : "Run"}
                       </button>
                       <Link
                         href={`/circuit-lab?load=${encodeURIComponent(JSON.stringify(item.res.suggested_circuit.circuit_ir))}`}
-                        className="rounded border border-slate-600 px-2 py-1 text-[10px] text-slate-200 hover:border-cyan-400"
+                        className="sci-btn-secondary px-2 py-1 text-[10px]"
                       >
                         Open in Lab
                       </Link>
                     </div>
                   </div>
                   {inlineSim?.idx === idx && (
-                    <div className="mt-2 rounded bg-[#060b19] p-2 font-mono text-[10px] text-cyan-300">
+                    <div className="mt-2 rounded bg-code px-2 py-1.5 font-mono text-[10px] text-code-fg">
                       Aer 512 shots:{" "}
                       {Object.entries(inlineSim.result.counts)
                         .map(([k, v]) => `|${k}⟩=${v}`)
@@ -286,23 +307,28 @@ export default function MentorDrawer({
         ))}
       </div>
 
-      {error && <p className="mb-2 text-xs text-rose-400">{error}</p>}
+      {error && (
+        <p className="mx-3.5 mb-2 rounded border border-err/25 bg-err-soft px-2.5 py-1.5 text-xs text-err">
+          {error}
+        </p>
+      )}
 
-      <form onSubmit={handleAsk} className="flex gap-2">
+      <form onSubmit={handleAsk} className="flex gap-2 border-t border-line p-3">
         <input
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask QT about your circuit..."
-          className="flex-1 rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+          aria-label="Ask QT Tutor"
+          className="sci-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
         />
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+          className="sci-btn-primary shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
         >
           <Send className="h-3.5 w-3.5" />
-          {loading ? "Thinking..." : "Ask QT"}
+          <span>{loading ? "…" : "Ask QT"}</span>
         </button>
       </form>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Globe2, Play, Sparkles } from "lucide-react";
+import { Play } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -55,22 +55,27 @@ export default function ImpactLabPage() {
   };
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-            <Globe2 className="h-3.5 w-3.5" /> Quantum for Your City · Applied QAOA Sandbox
-          </span>
-          <h1 className="mt-2 text-3xl font-bold text-white">Real-World Impact Optimization Lab</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
-            Solve weighted MaxCut civic logistics problems using genuine Qiskit <code className="font-mono text-sky-300">Statevector</code> + SciPy COBYLA optimization, benchmarked side-by-side against exact classical brute-force optima.
+    <div className="mx-auto max-w-6xl space-y-8 py-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div className="space-y-2">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+            Applied QAOA Sandbox
+          </p>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            Real-World Impact Optimization Lab
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">
+            Solve weighted MaxCut civic logistics problems using Qiskit{" "}
+            <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink">Statevector</code>{" "}
+            + SciPy COBYLA optimization, benchmarked side-by-side against exact classical brute-force optima.
           </p>
         </div>
+
         <div className="flex items-center gap-2">
           <select
             value={depthP}
             onChange={(e) => setDepthP(Number(e.target.value))}
-            className="rounded-xl border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-slate-200"
+            className="sci-input px-3 py-2 text-xs"
             aria-label="QAOA circuit depth p"
           >
             <option value={1}>QAOA Depth p = 1</option>
@@ -80,21 +85,25 @@ export default function ImpactLabPage() {
             type="button"
             disabled={solving || !selectedSlug}
             onClick={handleSolve}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-5 py-2 text-xs font-bold text-slate-950 hover:opacity-90 disabled:opacity-50"
+            className="sci-btn-primary px-4 py-2 text-xs"
           >
             <Play className="h-3.5 w-3.5" />
             {solving ? "Optimizing QAOA..." : "Solve with Qiskit QAOA"}
           </button>
         </div>
-      </div>
+      </header>
 
-      {error && <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
+      {error && (
+        <p className="rounded-md border border-err/30 bg-err-soft px-4 py-3 text-xs text-err" role="alert">
+          {error}
+        </p>
+      )}
 
       {loading ? (
-        <p className="text-sm text-slate-400">Loading civic optimization scenarios...</p>
+        <p className="text-sm text-ink-muted">Loading civic optimization scenarios...</p>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3">
             {scenarios.map((s) => {
               const active = s.slug === selectedSlug;
               return (
@@ -105,16 +114,18 @@ export default function ImpactLabPage() {
                     setSelectedSlug(s.slug);
                     setError(null);
                   }}
-                  className={`quantum-card text-left p-5 transition ${
-                    active ? "border-emerald-400/70 bg-emerald-500/5" : "hover:border-slate-600"
+                  className={`rounded-lg border p-4 text-left transition ${
+                    active
+                      ? "border-accent bg-accent-soft"
+                      : "border-line bg-surface hover:border-line-strong"
                   }`}
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-accent">
                     {s.sdg}
                   </p>
-                  <h2 className="mt-1.5 text-base font-bold text-white">{s.title}</h2>
-                  <p className="mt-1.5 text-xs text-slate-400">{s.summary}</p>
-                  <p className="mt-3 font-mono text-[11px] text-sky-300">
+                  <h2 className="mt-1 font-serif text-base font-semibold text-ink">{s.title}</h2>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">{s.summary}</p>
+                  <p className="mt-3 font-mono text-[11px] text-ink-subtle">
                     {s.nodes.length} nodes (qubits) · {s.edges.length} weighted conflicts
                   </p>
                 </button>
@@ -124,21 +135,20 @@ export default function ImpactLabPage() {
 
           {activeScenario && (
             <div className="grid gap-6 lg:grid-cols-2">
-              {/* Interactive Weighted Graph SVG */}
-              <div className="quantum-card space-y-4 p-5">
+              <div className="sci-panel space-y-4 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-semibold text-ink">
                     {activeScenario.title} — Partition Graph
                   </h2>
                   {activeAssignment && (
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
+                    <span className="rounded border border-ok/30 bg-ok-soft px-2 py-0.5 font-mono text-[11px] font-medium text-ok">
                       Best QAOA Split: |{activeAssignment}⟩
                     </span>
                   )}
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#060b19] p-3">
-                  <svg viewBox="0 0 360 225" className="h-60 w-full">
+                <div className="overflow-hidden rounded-md border border-line bg-subtle p-3">
+                  <svg viewBox="0 0 360 225" className="h-60 w-full" role="img" aria-label={`MaxCut partition graph for ${activeScenario.title}`}>
                     {activeScenario.edges.map((e, i) => {
                       const nu = activeScenario.nodes.find((n) => n.id === e.u)!;
                       const nv = activeScenario.nodes.find((n) => n.id === e.v)!;
@@ -153,8 +163,8 @@ export default function ImpactLabPage() {
                             y1={nu.y}
                             x2={nv.x}
                             y2={nv.y}
-                            stroke={isCut ? "#34d399" : "#475569"}
-                            strokeWidth={isCut ? 3 : 1.75}
+                            stroke={isCut ? "var(--ok)" : "var(--line-strong)"}
+                            strokeWidth={isCut ? 2.75 : 1.5}
                             strokeDasharray={isCut ? undefined : "4 4"}
                           />
                           <rect
@@ -162,9 +172,9 @@ export default function ImpactLabPage() {
                             y={my - 9}
                             width={56}
                             height={18}
-                            rx={5}
-                            fill="#0b1324"
-                            stroke={isCut ? "#34d399" : "#334155"}
+                            rx={4}
+                            fill="var(--surface)"
+                            stroke={isCut ? "var(--ok)" : "var(--line-strong)"}
                             strokeWidth={0.9}
                           />
                           <text
@@ -172,7 +182,7 @@ export default function ImpactLabPage() {
                             y={my + 3}
                             textAnchor="middle"
                             fontSize={9}
-                            fill={isCut ? "#6ee7b7" : "#94a3b8"}
+                            fill={isCut ? "var(--ok)" : "var(--ink-muted)"}
                             className="font-mono"
                           >
                             w={e.weight}
@@ -185,26 +195,27 @@ export default function ImpactLabPage() {
                       const groupBit = activeAssignment ? activeAssignment[node.id] : null;
                       const fill =
                         groupBit === "0"
-                          ? "#0ea5e9"
+                          ? "var(--accent)"
                           : groupBit === "1"
-                          ? "#8b5cf6"
-                          : "#1e293b";
+                          ? "var(--ink)"
+                          : "var(--surface)";
                       const stroke =
                         groupBit === "0"
-                          ? "#7dd3fc"
+                          ? "var(--accent)"
                           : groupBit === "1"
-                          ? "#c4b5fd"
-                          : "#64748b";
+                          ? "var(--ink)"
+                          : "var(--line-strong)";
+                      const textFill = groupBit === null ? "var(--ink)" : "var(--bg)";
                       return (
                         <g key={node.id}>
-                          <circle cx={node.x} cy={node.y} r={20} fill={fill} stroke={stroke} strokeWidth={2} />
+                          <circle cx={node.x} cy={node.y} r={20} fill={fill} stroke={stroke} strokeWidth={1.75} />
                           <text
                             x={node.x}
                             y={node.y + 4}
                             textAnchor="middle"
                             fontSize={11}
-                            fontWeight="bold"
-                            fill="#ffffff"
+                            fontWeight="600"
+                            fill={textFill}
                             className="font-mono"
                           >
                             q{node.id}
@@ -214,7 +225,7 @@ export default function ImpactLabPage() {
                             y={node.y + 34}
                             textAnchor="middle"
                             fontSize={10}
-                            fill="#cbd5e1"
+                            fill="var(--ink-muted)"
                           >
                             {node.label}
                           </text>
@@ -224,81 +235,73 @@ export default function ImpactLabPage() {
                   </svg>
                 </div>
 
-                <div className="flex flex-wrap gap-4 text-[11px] text-slate-300">
+                <div className="flex flex-wrap gap-4 text-[11px] text-ink-muted">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-full bg-sky-500" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-accent" />
                     Bit 0: {activeScenario.group_labels["0"]}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-full bg-violet-500" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-ink" />
                     Bit 1: {activeScenario.group_labels["1"]}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-0.5 w-4 bg-emerald-400" />
+                    <span className="h-0.5 w-4 bg-ok" />
                     Cut edge (maximized objective)
                   </span>
                 </div>
               </div>
 
-              {/* Optimization Results & COBYLA Convergence */}
-              <div className="quantum-card space-y-4 p-5">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                  <Sparkles className="h-4 w-4 text-emerald-400" />
+              <div className="sci-panel space-y-4 p-5">
+                <h2 className="text-sm font-semibold text-ink">
                   Qiskit QAOA vs. Exact Classical Brute-Force Optimum
                 </h2>
 
                 {!result || result.scenario.slug !== selectedSlug ? (
-                  <div className="flex h-64 items-center justify-center rounded-xl border border-slate-800 bg-[#080d19] p-6 text-center text-xs text-slate-400">
-                    Click <strong className="mx-1 text-emerald-300">Solve with Qiskit QAOA</strong> to run COBYLA variational optimization over the weighted MaxCut cost Hamiltonian for <strong className="mx-1 text-white">{activeScenario.title}</strong>.
+                  <div className="flex h-64 items-center justify-center rounded-md border border-dashed border-line-strong bg-subtle p-6 text-center text-xs leading-relaxed text-ink-muted">
+                    Select <strong className="mx-1 font-medium text-ink">Solve with Qiskit QAOA</strong> to run COBYLA variational optimization over the weighted MaxCut cost Hamiltonian for{" "}
+                    <strong className="mx-1 font-medium text-ink">{activeScenario.title}</strong>.
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      <div className="rounded-lg border border-slate-800 bg-[#080d19] p-3">
-                        <p className="text-[10px] text-slate-400">QAOA Expected Cut</p>
-                        <p className="mt-0.5 font-mono text-base font-bold text-sky-300">
-                          {result.expected_cut_value.toFixed(2)}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-slate-800 bg-[#080d19] p-3">
-                        <p className="text-[10px] text-slate-400">Classical Exact Opt</p>
-                        <p className="mt-0.5 font-mono text-base font-bold text-emerald-300">
-                          {result.exact_classical_optimum.toFixed(2)}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-slate-800 bg-[#080d19] p-3">
-                        <p className="text-[10px] text-slate-400">Approx. Ratio</p>
-                        <p className="mt-0.5 font-mono text-base font-bold text-violet-300">
-                          {(result.approximation_ratio * 100).toFixed(1)}%
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-slate-800 bg-[#080d19] p-3">
-                        <p className="text-[10px] text-slate-400">P(Optimal)</p>
-                        <p className="mt-0.5 font-mono text-base font-bold text-amber-300">
-                          {(result.probability_of_exact_optimum * 100).toFixed(1)}%
-                        </p>
-                      </div>
+                    <div className="grid grid-cols-2 overflow-hidden rounded-md border border-line sm:grid-cols-4">
+                      {[
+                        { label: "QAOA Expected", value: result.expected_cut_value.toFixed(2), tone: "text-accent" },
+                        { label: "Exact Optimum", value: result.exact_classical_optimum.toFixed(2), tone: "text-ok" },
+                        { label: "Approx. Ratio", value: `${(result.approximation_ratio * 100).toFixed(1)}%`, tone: "text-ink" },
+                        { label: "P(Optimal)", value: `${(result.probability_of_exact_optimum * 100).toFixed(1)}%`, tone: "text-ink" },
+                      ].map((metric, idx) => (
+                        <div
+                          key={metric.label}
+                          className={`bg-surface p-3 ${idx > 0 ? "border-l border-line" : ""}`}
+                        >
+                          <p className="text-[10px] uppercase tracking-wider text-ink-subtle">{metric.label}</p>
+                          <p className={`mt-0.5 font-mono text-base font-semibold ${metric.tone}`}>
+                            {metric.value}
+                          </p>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="h-44 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={result.history}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                          <XAxis dataKey="iteration" stroke="#94a3b8" fontSize={10} />
-                          <YAxis stroke="#94a3b8" fontSize={10} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                          <XAxis dataKey="iteration" stroke="var(--chart-axis)" fontSize={10} />
+                          <YAxis stroke="var(--chart-axis)" fontSize={10} />
                           <Tooltip
                             contentStyle={{
-                              backgroundColor: "#0b1324",
-                              borderColor: "#334155",
-                              borderRadius: "0.5rem",
-                              color: "#f8fafc",
+                              backgroundColor: "var(--surface)",
+                              borderColor: "var(--line-strong)",
+                              borderRadius: "0.375rem",
+                              color: "var(--ink)",
+                              fontSize: "12px",
                             }}
                           />
                           <Line
                             type="monotone"
                             dataKey="value"
                             name="Expected Cut ⟨H_C⟩"
-                            stroke="#34d399"
+                            stroke="var(--accent)"
                             strokeWidth={2}
                             dot={false}
                           />
@@ -307,17 +310,17 @@ export default function ImpactLabPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-slate-300">
+                      <p className="text-[11px] font-medium text-ink-muted">
                         Top Bitstring Assignments ({result.optimizer}, {result.iterations} evaluations)
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {result.top_states.map((st) => (
                           <span
                             key={st.bits}
-                            className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                            className={`rounded border px-2 py-1 font-mono text-[11px] ${
                               st.is_optimal
-                                ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                                : "border-slate-700 bg-[#080d19] text-slate-300"
+                                ? "border-ok/35 bg-ok-soft text-ok"
+                                : "border-line bg-subtle text-ink-muted"
                             }`}
                           >
                             |{st.bits}⟩ · {(st.probability * 100).toFixed(1)}%
@@ -332,8 +335,9 @@ export default function ImpactLabPage() {
             </div>
           )}
 
-          <p className="rounded-xl border border-slate-800 bg-[#09101f] px-4 py-3 text-xs text-slate-400">
-            <strong className="text-slate-200">Educational Scope Note:</strong> These 3–4 node civic graphs are didactic scale models executed via exact Qiskit <code className="font-mono text-sky-300">Statevector</code> simulation (not quantum hardware advantage). Classical brute-force finds exact optima instantly at n ≤ 4; the goal is teaching how real-world weighted logistics map onto Ising/MaxCut QAOA cost Hamiltonians.
+          <p className="rounded-md border border-line bg-subtle px-4 py-3 text-xs leading-relaxed text-ink-muted">
+            <strong className="font-semibold text-ink">Educational Scope Note:</strong> These 3–4 node civic graphs are didactic scale models executed via exact Qiskit{" "}
+            <code className="font-mono text-ink">Statevector</code> simulation (not quantum hardware advantage). Classical brute-force finds exact optima instantly at n ≤ 4; the goal is demonstrating how weighted logistics map onto Ising/MaxCut QAOA cost Hamiltonians.
           </p>
         </>
       )}

@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Download, Flame, Lock, Users } from "lucide-react";
+import { Download, Lock } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { InstructorAnalytics } from "@/lib/types";
 
 function heatColor(pct: number, attempts: number): string {
-  if (attempts === 0) return "bg-slate-800/60 text-slate-400";
-  if (pct >= 60) return "bg-rose-500/30 text-rose-200 border border-rose-500/40";
-  if (pct >= 30) return "bg-amber-500/25 text-amber-200 border border-amber-500/40";
-  return "bg-emerald-500/20 text-emerald-200 border border-emerald-500/30";
+  if (attempts === 0) return "bg-subtle text-ink-subtle";
+  if (pct >= 60) return "bg-err-soft text-err border border-err/25";
+  if (pct >= 30) return "bg-warn-soft text-warn border border-warn/25";
+  return "bg-ok-soft text-ok border border-ok/25";
 }
 
 export default function InstructorConsolePage() {
@@ -54,23 +54,24 @@ export default function InstructorConsolePage() {
     }
   };
 
-  if (loading) return <p className="text-sm text-slate-400">Checking educator authorization...</p>;
+  if (loading) {
+    return <p className="py-6 text-sm text-ink-muted">Checking educator authorization...</p>;
+  }
 
   if (errorCode === 401 || errorCode === 403 || !data) {
     return (
-      <div className="quantum-card mx-auto max-w-xl space-y-4 p-8 text-center">
-        <Lock className="mx-auto h-10 w-10 text-amber-400" />
-        <h1 className="text-2xl font-bold text-white">Faculty Classroom Console</h1>
-        <p className="text-sm text-slate-400">
+      <div className="sci-panel mx-auto my-8 max-w-lg space-y-4 p-8 text-center">
+        <Lock className="mx-auto h-8 w-8 text-warn" />
+        <h1 className="font-serif text-2xl font-semibold text-ink">Faculty Classroom Console</h1>
+        <p className="text-sm leading-relaxed text-ink-muted">
           {statusMsg || "This view is restricted to authorized instructor or admin accounts (RBAC enforced on FastAPI)."}
         </p>
-        <p className="rounded-lg border border-slate-800 bg-[#080d19] p-3 text-xs text-slate-300">
-          In local development/demo environments, a seeded faculty account (<code className="font-mono text-sky-300">instructor@qlearn.ai</code>) is available via <code className="font-mono text-slate-400">DEMO_INSTRUCTOR_PASSWORD</code>. Students cannot self-elevate to instructor role.
+        <p className="rounded-md border border-line bg-subtle p-3 text-xs leading-relaxed text-ink-muted">
+          In local development/demo environments, a seeded faculty account (
+          <code className="font-mono text-ink">instructor@qlearn.ai</code>) is available via{" "}
+          <code className="font-mono text-ink">DEMO_INSTRUCTOR_PASSWORD</code>. Students cannot self-elevate to instructor role.
         </p>
-        <Link
-          href="/auth"
-          className="inline-block rounded-xl bg-sky-400 px-6 py-2.5 text-xs font-bold text-slate-950"
-        >
+        <Link href="/auth" className="sci-btn-primary px-5 py-2 text-xs">
           Sign In with Faculty Account
         </Link>
       </div>
@@ -80,81 +81,81 @@ export default function InstructorConsolePage() {
   const cs = data.cohort_summary;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-[11px] font-semibold text-indigo-300">
-            <Users className="h-3.5 w-3.5" /> Educator RBAC · Live Database Cohort Aggregations
-          </span>
-          <h1 className="mt-2 text-3xl font-bold text-white">Faculty Classroom Console</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Identify exact quantum misconceptions from graded quiz attempts, inspect challenge pass-rate bottlenecks, and export formula-safe CSV reports.
+    <div className="mx-auto max-w-6xl space-y-8 py-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div className="space-y-1.5">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
+            Educator RBAC · Live Cohort Aggregations
+          </p>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
+            Faculty Classroom Console
+          </h1>
+          <p className="text-sm text-ink-muted">
+            Identify quantum misconceptions from graded quiz attempts, inspect challenge pass-rate bottlenecks, and export formula-safe CSV reports.
           </p>
         </div>
         <button
           type="button"
           onClick={handleExportCsv}
           disabled={exporting}
-          className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+          className="sci-btn-primary px-4 py-2 text-xs"
         >
-          <Download className="h-4 w-4" />
+          <Download className="h-3.5 w-3.5" />
           {exporting ? "Exporting..." : "Export Cohort CSV"}
         </button>
-      </div>
+      </header>
 
-      {/* KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="quantum-card p-5">
-          <p className="text-xs text-slate-400">Enrolled Students</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-sky-300">
-            {cs.total_students} <span className="text-xs font-normal text-slate-400">({cs.active_students} active)</span>
+      <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface lg:grid-cols-4">
+        <div className="p-5">
+          <p className="text-xs text-ink-subtle">Enrolled Students</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-ink">
+            {cs.total_students}{" "}
+            <span className="text-xs font-normal text-ink-subtle">({cs.active_students} active)</span>
           </p>
         </div>
-        <div className="quantum-card p-5">
-          <p className="text-xs text-slate-400">Cohort Avg Quiz Score</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-violet-300">
+        <div className="border-l border-line p-5">
+          <p className="text-xs text-ink-subtle">Cohort Avg Quiz Score</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-ink">
             {cs.average_quiz_score !== null ? `${cs.average_quiz_score}%` : "—"}
           </p>
         </div>
-        <div className="quantum-card p-5">
-          <p className="text-xs text-slate-400">Total Quiz Attempts</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-emerald-300">{cs.total_quiz_attempts}</p>
+        <div className="border-t border-line p-5 lg:border-l lg:border-t-0">
+          <p className="text-xs text-ink-subtle">Total Quiz Attempts</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-ink">{cs.total_quiz_attempts}</p>
         </div>
-        <div className="quantum-card p-5">
-          <p className="text-xs text-slate-400">Total Simulations Run</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-amber-300">{cs.total_simulations_run}</p>
+        <div className="border-l border-t border-line p-5 lg:border-t-0">
+          <p className="text-xs text-ink-subtle">Total Simulations Run</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-ink">{cs.total_simulations_run}</p>
         </div>
       </div>
 
-      {/* Live Misconception Heatmap */}
-      <section className="quantum-card space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Flame className="h-4 w-4 text-rose-400" />
+      <section className="sci-panel space-y-4 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-serif text-lg font-semibold text-ink">
             Live Per-Question Misconception Heatmap
           </h2>
-          <span className="text-[11px] text-slate-400">Sorted highest miss rate first</span>
+          <span className="text-[11px] text-ink-subtle">Sorted highest miss rate first</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400">
-                <th className="py-2 pr-3">Topic</th>
-                <th className="py-2 pr-3">Question</th>
-                <th className="py-2 pr-3">Attempts</th>
-                <th className="py-2 pr-3">Missed</th>
-                <th className="py-2">Miss Rate</th>
+              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-ink-subtle">
+                <th className="py-2 pr-3 font-medium">Topic</th>
+                <th className="py-2 pr-3 font-medium">Question</th>
+                <th className="py-2 pr-3 font-medium">Attempts</th>
+                <th className="py-2 pr-3 font-medium">Missed</th>
+                <th className="py-2 font-medium">Miss Rate</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-line">
               {data.misconception_heatmap.map((row) => (
                 <tr key={`${row.quiz_slug}-${row.question_id}`}>
-                  <td className="py-2.5 pr-3 font-mono text-[11px] text-sky-300">{row.topic}</td>
-                  <td className="max-w-md py-2.5 pr-3 text-slate-200">{row.prompt}</td>
-                  <td className="py-2.5 pr-3 font-mono text-slate-300">{row.attempts}</td>
-                  <td className="py-2.5 pr-3 font-mono text-rose-300">{row.missed}</td>
+                  <td className="py-2.5 pr-3 font-mono text-[11px] text-accent">{row.topic}</td>
+                  <td className="max-w-md py-2.5 pr-3 text-ink">{row.prompt}</td>
+                  <td className="py-2.5 pr-3 font-mono text-ink-muted">{row.attempts}</td>
+                  <td className="py-2.5 pr-3 font-mono text-err">{row.missed}</td>
                   <td className="py-2.5">
-                    <span className={`inline-block rounded px-2 py-0.5 font-mono text-[11px] font-bold ${heatColor(row.miss_rate_pct, row.attempts)}`}>
+                    <span className={`inline-block rounded px-2 py-0.5 font-mono text-[11px] font-medium ${heatColor(row.miss_rate_pct, row.attempts)}`}>
                       {row.attempts === 0 ? "No data" : `${row.miss_rate_pct}%`}
                     </span>
                   </td>
@@ -165,23 +166,22 @@ export default function InstructorConsolePage() {
         </div>
       </section>
 
-      {/* Challenge Pass Rates */}
-      <section className="quantum-card space-y-4 p-5">
-        <h2 className="text-base font-bold text-white">Hands-On Challenge Pass Rates</h2>
+      <section className="sci-panel space-y-4 p-5">
+        <h2 className="font-serif text-lg font-semibold text-ink">Hands-On Challenge Pass Rates</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {data.challenge_pass_rates.map((ch) => (
-            <div key={ch.slug} className="rounded-xl border border-slate-800 bg-[#080d19] p-4 space-y-2">
+            <div key={ch.slug} className="space-y-2 rounded-md border border-line bg-subtle p-4">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-white">{ch.title}</span>
-                <span className="font-mono text-emerald-300">{ch.pass_rate_pct}%</span>
+                <span className="font-medium text-ink">{ch.title}</span>
+                <span className="font-mono font-medium text-ok">{ch.pass_rate_pct}%</span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400"
+                  className="h-full rounded-full bg-accent"
                   style={{ width: `${Math.min(100, Math.max(0, ch.pass_rate_pct))}%` }}
                 />
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-ink-subtle">
                 {ch.passed}/{ch.attempts} attempts passed · {ch.unique_students_passed} unique learner(s)
               </p>
             </div>
@@ -189,42 +189,41 @@ export default function InstructorConsolePage() {
         </div>
       </section>
 
-      {/* Cohort Roster */}
-      <section className="quantum-card overflow-x-auto p-5">
-        <h2 className="mb-3 text-base font-bold text-white">Student Cohort Roster</h2>
+      <section className="sci-panel overflow-x-auto p-5">
+        <h2 className="mb-3 font-serif text-lg font-semibold text-ink">Student Cohort Roster</h2>
         {data.students.length === 0 ? (
-          <p className="text-xs text-slate-400">No students enrolled yet.</p>
+          <p className="text-xs text-ink-muted">No students enrolled yet.</p>
         ) : (
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400">
-                <th className="py-2 pr-3">Name</th>
-                <th className="py-2 pr-3">Email</th>
-                <th className="py-2 pr-3">Level</th>
-                <th className="py-2 pr-3">Lessons</th>
-                <th className="py-2 pr-3">Avg Quiz</th>
-                <th className="py-2 pr-3">Challenges</th>
-                <th className="py-2">Passport</th>
+              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-ink-subtle">
+                <th className="py-2 pr-3 font-medium">Name</th>
+                <th className="py-2 pr-3 font-medium">Email</th>
+                <th className="py-2 pr-3 font-medium">Level</th>
+                <th className="py-2 pr-3 font-medium">Lessons</th>
+                <th className="py-2 pr-3 font-medium">Avg Quiz</th>
+                <th className="py-2 pr-3 font-medium">Challenges</th>
+                <th className="py-2 font-medium">Passport</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-line">
               {data.students.map((s) => (
                 <tr key={s.id}>
-                  <td className="py-2 pr-3 font-semibold text-white">{s.full_name}</td>
-                  <td className="py-2 pr-3 text-slate-400">{s.email}</td>
-                  <td className="py-2 pr-3 capitalize text-indigo-300">{s.learner_level}</td>
-                  <td className="py-2 pr-3 font-mono text-cyan-300">{s.lessons_completed}</td>
-                  <td className="py-2 pr-3 font-mono text-violet-300">
+                  <td className="py-2.5 pr-3 font-medium text-ink">{s.full_name}</td>
+                  <td className="py-2.5 pr-3 text-ink-muted">{s.email}</td>
+                  <td className="py-2.5 pr-3 capitalize text-ink-muted">{s.learner_level}</td>
+                  <td className="py-2.5 pr-3 font-mono text-ink">{s.lessons_completed}</td>
+                  <td className="py-2.5 pr-3 font-mono text-ink">
                     {s.average_quiz_score !== null ? `${s.average_quiz_score}%` : "—"}
                   </td>
-                  <td className="py-2 pr-3 font-mono text-emerald-300">{s.challenges_passed}</td>
-                  <td className="py-2">
+                  <td className="py-2.5 pr-3 font-mono text-ink">{s.challenges_passed}</td>
+                  <td className="py-2.5">
                     {s.public_passport_enabled ? (
-                      <Link href={`/passport/${s.id}`} className="text-sky-300 hover:underline">
+                      <Link href={`/passport/${s.id}`} className="text-accent hover:underline">
                         View
                       </Link>
                     ) : (
-                      <span className="text-slate-500">Private</span>
+                      <span className="text-ink-subtle">Private</span>
                     )}
                   </td>
                 </tr>
