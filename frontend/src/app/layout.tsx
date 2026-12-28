@@ -3,6 +3,8 @@ import { IBM_Plex_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/Navbar";
 import PwaRegister from "@/components/PwaRegister";
+import CinematicQuantumBackdrop from "@/components/CinematicQuantumBackdrop";
+import { SpaceScrollProgressBar } from "@/components/CinematicMotionPrimitives";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -51,8 +53,12 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen bg-canvas cryo-grid-bg text-ink antialiased">
+        <SpaceScrollProgressBar />
+        <CinematicQuantumBackdrop />
         <PwaRegister />
-        <AppShell>{children}</AppShell>
+        <div className="relative z-10">
+          <AppShell>{children}</AppShell>
+        </div>
       </body>
     </html>
   );

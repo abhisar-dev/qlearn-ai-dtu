@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import CinematicQuantumBackdrop from "@/components/CinematicQuantumBackdrop";
 import {
   CinematicSection,
-  SpaceScrollProgressBar,
   Tilt3DCard,
 } from "@/components/CinematicMotionPrimitives";
 import QuantumCryoCanvas from "@/components/QuantumCryoCanvas";
@@ -31,9 +29,6 @@ const WORKFLOW = [
 export default function HomePage() {
   return (
     <div className="relative space-y-10">
-      <SpaceScrollProgressBar />
-      <CinematicQuantumBackdrop />
-
       {/* Cryogenic Quantum Lab Header */}
       <CinematicSection>
         <section className="flex flex-col justify-between gap-6 border-b border-line pb-7 lg:flex-row lg:items-end">

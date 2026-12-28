@@ -269,7 +269,7 @@ export default function CinematicQuantumBackdrop() {
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden opacity-90"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-95"
     />
   );
 }

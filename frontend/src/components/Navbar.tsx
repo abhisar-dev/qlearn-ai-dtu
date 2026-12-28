@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import CommandPalette from "@/components/CommandPalette";
+import { PageTransition3D } from "@/components/CinematicMotionPrimitives";
 import { api, clearAuth, getStoredUser, saveAuth } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
@@ -444,7 +445,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               : "mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 lg:py-9"
           }
         >
-          {children}
+          <PageTransition3D>{children}</PageTransition3D>
         </main>
 
         {!isWorkspaceRoute && (
