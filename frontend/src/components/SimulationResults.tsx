@@ -53,8 +53,8 @@ export default function SimulationResults({ result }: { result: SimulationResult
       counts: count,
       shotPct: Number(((count / result.shots) * 100).toFixed(1)),
     }))
-    .sort((a, b) => b.counts - a.counts);
-  const countData = fullCountData.slice(0, maxBars);
+    .sort((a, b) => b.counts - a.counts || a.basis.localeCompare(b.basis));
+  const countData = fullCountData.slice(0, maxBars).sort((a, b) => a.basis.localeCompare(b.basis));
 
   const fullProbData = Object.entries(result.probabilities)
     .filter(([, p]) => p > 0.0001)
@@ -62,8 +62,8 @@ export default function SimulationResults({ result }: { result: SimulationResult
       basis: `|${basis}⟩`,
       probability: Number((p * 100).toFixed(2)),
     }))
-    .sort((a, b) => b.probability - a.probability);
-  const probData = fullProbData.slice(0, maxBars);
+    .sort((a, b) => b.probability - a.probability || a.basis.localeCompare(b.basis));
+  const probData = fullProbData.slice(0, maxBars).sort((a, b) => a.basis.localeCompare(b.basis));
 
   const nonZeroStatevector = result.statevector
     .filter((s) => s.probability > 0.00001)
@@ -94,8 +94,9 @@ export default function SimulationResults({ result }: { result: SimulationResult
           idealPct: Number(((result.shot_probabilities[basis] ?? 0) * 100).toFixed(1)),
           noisyPct: Number(((result.noise_simulation!.noisy_shot_probabilities[basis] ?? 0) * 100).toFixed(1)),
         }))
-        .sort((a, b) => Math.max(b.idealPct, b.noisyPct) - Math.max(a.idealPct, a.noisyPct))
+        .sort((a, b) => Math.max(b.idealPct, b.noisyPct) - Math.max(a.idealPct, a.noisyPct) || a.basis.localeCompare(b.basis))
         .slice(0, maxBars)
+        .sort((a, b) => a.basis.localeCompare(b.basis))
     : [];
 
   return (
@@ -173,11 +174,12 @@ export default function SimulationResults({ result }: { result: SimulationResult
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={countData}>
+              <BarChart data={countData} barCategoryGap="24%" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey="basis" stroke="#94a3b8" fontSize={11} />
                 <YAxis stroke="#94a3b8" fontSize={11} />
                 <Tooltip
+                  cursor={{ fill: "rgba(16, 185, 129, 0.08)" }}
                   contentStyle={{
                     backgroundColor: "#0b1324",
                     borderColor: "#334155",
@@ -185,7 +187,7 @@ export default function SimulationResults({ result }: { result: SimulationResult
                     color: "#f8fafc",
                   }}
                 />
-                <Bar dataKey="counts" fill="#10b981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="counts" fill="#10b981" maxBarSize={64} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -200,11 +202,12 @@ export default function SimulationResults({ result }: { result: SimulationResult
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={probData}>
+              <BarChart data={probData} barCategoryGap="24%" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey="basis" stroke="#94a3b8" fontSize={11} />
                 <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} unit="%" />
                 <Tooltip
+                  cursor={{ fill: "rgba(192, 132, 252, 0.08)" }}
                   contentStyle={{
                     backgroundColor: "#0b1324",
                     borderColor: "#334155",
@@ -212,7 +215,7 @@ export default function SimulationResults({ result }: { result: SimulationResult
                     color: "#f8fafc",
                   }}
                 />
-                <Bar dataKey="probability" fill="#c084fc" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="probability" fill="#c084fc" maxBarSize={64} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -243,11 +246,12 @@ export default function SimulationResults({ result }: { result: SimulationResult
           </div>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={noiseCompareData}>
+              <BarChart data={noiseCompareData} barCategoryGap="22%" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey="basis" stroke="#94a3b8" fontSize={11} />
                 <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} unit="%" />
                 <Tooltip
+                  cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
                   contentStyle={{
                     backgroundColor: "#0b1324",
                     borderColor: "#334155",
@@ -255,8 +259,8 @@ export default function SimulationResults({ result }: { result: SimulationResult
                     color: "#f8fafc",
                   }}
                 />
-                <Bar name="Ideal Shot %" dataKey="idealPct" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar name="Noisy Aer %" dataKey="noisyPct" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                <Bar name="Ideal Shot %" dataKey="idealPct" fill="#10b981" maxBarSize={42} radius={[4, 4, 0, 0]} />
+                <Bar name="Noisy Aer %" dataKey="noisyPct" fill="#f59e0b" maxBarSize={42} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
