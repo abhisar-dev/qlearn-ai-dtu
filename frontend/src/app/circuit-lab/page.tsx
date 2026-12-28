@@ -98,6 +98,7 @@ function validateLoadedIR(raw: unknown): CircuitIR | null {
 function CircuitLabContent() {
   const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
   const [qubits, setQubits] = useState(2);
   const [operations, setOperations] = useState<GateOperation[]>(DEFAULT_BELL_IR.operations);
   const [customMeasurements, setCustomMeasurements] = useState<MeasurementOperation[] | null>(null);
@@ -234,7 +235,7 @@ function CircuitLabContent() {
     setStaleCircuit(false);
   };
 
-  const handleRunSimulation = async (irOverride?: CircuitIR) => {
+  const handleRunSimulation = async (irOverride?: CircuitIR, scrollToResults = false) => {
     setRunning(true);
     setError(null);
     setOfflineFallbackNotice(null);
@@ -254,6 +255,7 @@ function CircuitLabContent() {
         setOfflineFallbackNotice(
           "You are offline. Executed locally with the Offline Browser Engine (≤4q JS, step snapshots & Monte Carlo Kraus noise — not Qiskit Aer)."
         );
+        if (scrollToResults) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
       } else {
         setError(`Offline browser engine supports up to ${OFFLINE_MAX_QUBITS} qubits. Reduce qubits or reconnect for Qiskit Aer.`);
       }
@@ -268,6 +270,7 @@ function CircuitLabContent() {
       setStaleCircuit(false);
       const lastStep = res.result.steps ? res.result.steps.length - 1 : 0;
       setStepIdx(lastStep);
+      if (scrollToResults) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -282,6 +285,7 @@ function CircuitLabContent() {
         setOfflineFallbackNotice(
           "Backend unreachable — executed locally with the Offline Browser Engine (≤4q JS, step snapshots & Monte Carlo Kraus noise — not Qiskit Aer)."
         );
+        if (scrollToResults) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
       } else {
         setError(err instanceof Error ? err.message : "Simulation failed.");
       }
@@ -423,13 +427,22 @@ function CircuitLabContent() {
           </button>
           <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportIR} />
           <button
-            onClick={() => handleRunSimulation()}
+            onClick={() => handleRunSimulation(undefined, true)}
             disabled={running}
             className="cta-glow inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-300 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {running ? "Simulating..." : "Run Simulation"}
           </button>
+          {simResult && !running && (
+            <button
+              type="button"
+              onClick={() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 font-mono text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20"
+            >
+              ✓ {simResult.metadata.runtime_ms} ms · View results ↓
+            </button>
+          )}
         </div>
       </div>
 
@@ -540,7 +553,13 @@ function CircuitLabContent() {
           <label className="mb-1 block text-xs font-medium text-slate-300">Selected Gate</label>
           <select
             value={selectedGate}
-            onChange={(e) => setSelectedGate(e.target.value as GateName)}
+            onChange={(e) => {
+              const g = e.target.value as GateName;
+              setSelectedGate(g);
+              if ((g === "cx" || g === "cz") && controlQubit === targetQubit && qubits >= 2) {
+                setTargetQubit(controlQubit === 0 ? 1 : 0);
+              }
+            }}
             className="w-full rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-white"
           >
             {GATES.map((g) => (
@@ -903,7 +922,7 @@ function CircuitLabContent() {
       )}
 
       {/* Results & QT Mentor */}
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div ref={resultsRef} className="grid scroll-mt-20 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
           {simResult ? (
             <SimulationResults result={simResult} />
