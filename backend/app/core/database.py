@@ -1,6 +1,8 @@
 """SQLAlchemy database engine and session management (PostgreSQL / Supabase / SQLite dev)."""
 
+import os
 from typing import Generator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
@@ -12,13 +14,38 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_database_url(url: str) -> str:
+    """Normalize Postgres URIs from Supabase/Vercel/Neon for SQLAlchemy + psycopg2."""
+    if url.startswith("sqlite"):
+        return url
+    normalized = url
+    if normalized.startswith("postgres://"):
+        normalized = "postgresql+psycopg2://" + normalized[len("postgres://") :]
+    elif normalized.startswith("postgresql://"):
+        normalized = "postgresql+psycopg2://" + normalized[len("postgresql://") :]
+
+    parts = urlsplit(normalized)
+    # Strip pooler/driver hints not accepted by libpq/psycopg2
+    unsupported = {"pgbouncer", "supa", "workaround", "connection_limit"}
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in unsupported]
+    host = (parts.hostname or "").lower()
+    is_local = host in {"localhost", "127.0.0.1", "postgres", ""}
+    if not is_local and not any(k.lower() == "sslmode" for k, _ in query):
+        query.append(("sslmode", "require"))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
 def _build_engine():
     settings = get_settings()
-    url = settings.database_url
+    url = normalize_database_url(settings.database_url)
     connect_args = {}
+    engine_kwargs = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
-    eng = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
+    elif os.getenv("VERCEL"):
+        # Keep per-instance connection pools minimal in serverless Fluid Compute
+        engine_kwargs.update({"pool_size": 1, "max_overflow": 2, "pool_recycle": 300})
+    eng = create_engine(url, connect_args=connect_args, **engine_kwargs)
 
     if url.startswith("sqlite"):
         @event.listens_for(eng, "connect")

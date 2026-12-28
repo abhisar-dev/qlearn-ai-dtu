@@ -28,7 +28,12 @@ class Settings(BaseSettings):
     environment: str = os.getenv("ENVIRONMENT", "development")
 
     # Database: PostgreSQL / Supabase authoritative; SQLite fallback only for dev/test
-    database_url: str = os.getenv("DATABASE_URL", "sqlite:///./qlearn_dev.db")
+    database_url: str = (
+        os.getenv("DATABASE_URL")
+        or os.getenv("POSTGRES_URL")
+        or os.getenv("POSTGRES_PRISMA_URL")
+        or "sqlite:///./qlearn_dev.db"
+    )
     auto_create_tables: bool = os.getenv("AUTO_CREATE_TABLES", "false").lower() == "true"
 
     # Auth / Security
