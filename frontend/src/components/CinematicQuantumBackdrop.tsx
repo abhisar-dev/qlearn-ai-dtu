@@ -3,6 +3,68 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
+function createQuantumSpaceCanvas(width: number, height: number): HTMLCanvasElement {
+  const can = document.createElement("canvas");
+  can.width = width;
+  can.height = height;
+  const ctx = can.getContext("2d");
+  if (!ctx) return can;
+
+  // Deep Space Gradient (#0D1F2D -> #1A1A3D)
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, "#0D1F2D");
+  bg.addColorStop(0.5, "#121C38");
+  bg.addColorStop(1, "#1A1A3D");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Nebula Glows (#00BFFF, #8A2BE2, #00FF7F)
+  const g1 = ctx.createRadialGradient(width * 0.72, height * 0.35, 2, width * 0.72, height * 0.35, width * 0.45);
+  g1.addColorStop(0, "rgba(0, 191, 255, 0.85)");
+  g1.addColorStop(0.45, "rgba(138, 43, 226, 0.45)");
+  g1.addColorStop(1, "rgba(13, 31, 45, 0)");
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, width, height);
+
+  const g2 = ctx.createRadialGradient(width * 0.28, height * 0.68, 2, width * 0.28, height * 0.68, width * 0.42);
+  g2.addColorStop(0, "rgba(0, 255, 127, 0.65)");
+  g2.addColorStop(0.5, "rgba(0, 191, 255, 0.28)");
+  g2.addColorStop(1, "rgba(26, 26, 61, 0)");
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, width, height);
+
+  // Quantum Orbital Rings & Planet Core
+  const cx = width * 0.52;
+  const cy = height * 0.5;
+  ctx.strokeStyle = "#00BFFF";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, width * 0.32, height * 0.14, -0.35, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#8A2BE2";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, width * 0.28, height * 0.18, 0.45, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#00FF7F";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.min(width, height) * 0.18, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Bright Stars
+  for (let i = 0; i < 140; i++) {
+    const sx = (Math.sin(i * 12.9898) * 0.5 + 0.5) * width;
+    const sy = (Math.cos(i * 78.233) * 0.5 + 0.5) * height;
+    ctx.fillStyle = i % 3 === 0 ? "#00FF7F" : i % 2 === 0 ? "#00BFFF" : "#F4F8FF";
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+
+  return can;
+}
+
 export default function CinematicQuantumBackdrop() {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
@@ -21,246 +83,123 @@ export default function CinematicQuantumBackdrop() {
       return;
     }
 
+    const targetCameraZ = 180;
+    const instanceSize = 1;
+    const randRangeZ = 2 * targetCameraZ * 0.99;
+    const initCameraZ = targetCameraZ / 5; // 36
+
     const getSize = () => ({
       w: window.innerWidth || 1280,
       h: window.innerHeight || 800,
     });
 
     const { w, h } = getSize();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0d1f2d, 0.032);
+    const camera = new THREE.PerspectiveCamera(75, w / h, 0.5, 1000);
+    camera.position.set(0, 0, initCameraZ);
 
-    const camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 120);
-    camera.position.set(0, 0.2, 12);
-
-    // Space 3D Lighting
-    scene.add(new THREE.AmbientLight(0x1a1a3d, 1.5));
-    const keyLight = new THREE.PointLight(0x00bfff, 5.5, 40);
-    keyLight.position.set(8, 6, 8);
-    scene.add(keyLight);
-
-    const rimLight = new THREE.PointLight(0x8a2be2, 5.0, 40);
-    rimLight.position.set(-8, -5, 4);
-    scene.add(rimLight);
-
-    const greenLight = new THREE.PointLight(0x00ff7f, 3.2, 30);
-    greenLight.position.set(0, 4, -8);
-    scene.add(greenLight);
-
-    const cosmos = new THREE.Group();
-    scene.add(cosmos);
-
-    // 1. 3D Quantum Exo-Planet with Saturn-Style Orbital Rings
-    const planetGroup = new THREE.Group();
-    planetGroup.position.set(5.2, 1.6, -7.5);
-
-    const planetGeo = new THREE.SphereGeometry(1.75, 36, 36);
-    const planetMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1a3d,
-      emissive: 0x0d1f2d,
-      emissiveIntensity: 0.7,
-      roughness: 0.35,
-      metalness: 0.5,
-    });
-    planetGroup.add(new THREE.Mesh(planetGeo, planetMat));
-
-    const planetWire = new THREE.LineSegments(
-      new THREE.WireframeGeometry(new THREE.SphereGeometry(1.78, 22, 16)),
-      new THREE.LineBasicMaterial({ color: 0x00bfff, transparent: true, opacity: 0.22 })
-    );
-    planetGroup.add(planetWire);
-
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.65, 0.04, 12, 110),
-      new THREE.MeshStandardMaterial({
-        color: 0x00bfff,
-        emissive: 0x00bfff,
-        emissiveIntensity: 0.85,
-        transparent: true,
-        opacity: 0.85,
-      })
-    );
-    ring1.rotation.set(Math.PI / 2.4, 0.25, 0);
-    planetGroup.add(ring1);
-
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(3.15, 0.026, 12, 110),
-      new THREE.MeshStandardMaterial({
-        color: 0x8a2be2,
-        emissive: 0x8a2be2,
-        emissiveIntensity: 0.85,
-        transparent: true,
-        opacity: 0.78,
-      })
-    );
-    ring2.rotation.set(Math.PI / 2.2, -0.35, 0);
-    planetGroup.add(ring2);
-
-    // Orbiting Quantum Moon
-    const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 18, 18),
-      new THREE.MeshStandardMaterial({
-        color: 0x00ff7f,
-        emissive: 0x00ff7f,
-        emissiveIntensity: 0.95,
-      })
-    );
-    planetGroup.add(moon);
-    cosmos.add(planetGroup);
-
-    // 2. Deep Space Wormhole / Warp Gate Rings along Z-axis (camera flies through on scroll!)
-    const warpRings: THREE.Mesh[] = [];
-    const ringColors = [0x00bfff, 0x8a2be2, 0x00ff7f, 0x00bfff];
-    for (let i = 0; i < 4; i++) {
-      const rGeo = new THREE.TorusGeometry(4.8 + i * 0.45, 0.032, 12, 120);
-      const rMat = new THREE.MeshBasicMaterial({
-        color: ringColors[i],
-        transparent: true,
-        opacity: 0.36,
-      });
-      const mesh = new THREE.Mesh(rGeo, rMat);
-      mesh.position.set(-1.5 + i * 0.6, -0.3, -2 - i * 4.5);
-      mesh.rotation.set(0.2 * i, 0.15 * i, 0);
-      cosmos.add(mesh);
-      warpRings.push(mesh);
+    function projectPoint(x: number, y: number, targetZ: number) {
+      const halfH = 0.5;
+      const d = targetCameraZ;
+      const D = -targetZ + d;
+      const H = (halfH / d) * D;
+      const s = H / halfH;
+      return { s, p: new THREE.Vector3(x * s, y * s, targetZ) };
     }
 
-    // 3. Distant Wireframe Quantum Torus-Knot Nebula
-    const knotMesh = new THREE.LineSegments(
-      new THREE.WireframeGeometry(new THREE.TorusKnotGeometry(2.6, 0.035, 130, 14, 2, 3)),
-      new THREE.LineBasicMaterial({ color: 0x8a2be2, transparent: true, opacity: 0.11 })
-    );
-    knotMesh.position.set(-5.2, -1.8, -8.5);
-    cosmos.add(knotMesh);
+    // InstancedMesh Perspective-Aligned Voxel Assembly
+    const nRow = 112;
+    const nCol = 156;
+    const sz = instanceSize;
+    const geom = new THREE.BoxGeometry(sz, sz, sz).translate(0, 0, -0.5 * sz);
+    const mat = new THREE.MeshBasicMaterial();
+    const mesh = new THREE.InstancedMesh(geom, mat, nCol * nRow);
 
-    // 4. 1,100 Deep-Space Stars + Particle Assembly Burst
-    const count = 1100;
-    const positions = new Float32Array(count * 3);
-    const scatterPos = new Float32Array(count * 3);
-    const targetPos = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const palette = [
-      new THREE.Color(0xf4f8ff),
-      new THREE.Color(0x00bfff),
-      new THREE.Color(0x8a2be2),
-      new THREE.Color(0x00ff7f),
-    ];
+    const artCanvas = createQuantumSpaceCanvas(nCol, nRow);
+    const ctx = artCanvas.getContext("2d");
+    const imgData = ctx ? ctx.getImageData(0, 0, nCol, nRow).data : null;
 
-    for (let i = 0; i < count; i++) {
-      const sx = (Math.random() - 0.5) * 56;
-      const sy = (Math.random() - 0.5) * 42;
-      const sz = Math.random() * 18 + 2;
-      scatterPos[i * 3] = sx;
-      scatterPos[i * 3 + 1] = sy;
-      scatterPos[i * 3 + 2] = sz;
-      positions[i * 3] = sx;
-      positions[i * 3 + 1] = sy;
-      positions[i * 3 + 2] = sz;
+    const matrix = new THREE.Matrix4();
+    const scaleMatrix = new THREE.Matrix4();
+    const color = new THREE.Color();
 
-      targetPos[i * 3] = (Math.random() - 0.5) * 38;
-      targetPos[i * 3 + 1] = (Math.random() - 0.5) * 26;
-      targetPos[i * 3 + 2] = (Math.random() - 0.5) * 32 - 6;
+    for (let i = 0, c = 0; i < nRow; ++i) {
+      for (let j = 0; j < nCol; ++j) {
+        const { p, s } = projectPoint(
+          (j - nCol / 2 + 0.5) * sz,
+          (nRow / 2 - i + 0.5) * sz,
+          THREE.MathUtils.randFloatSpread(randRangeZ) * sz
+        );
+        matrix.makeTranslation(p.x, p.y, p.z);
+        scaleMatrix.makeScale(s, s, s);
+        matrix.multiply(scaleMatrix);
+        mesh.setMatrixAt(c, matrix);
 
-      const c = palette[i % palette.length];
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+        if (imgData) {
+          const idx = c * 4;
+          color.setRGB(imgData[idx] / 255, imgData[idx + 1] / 255, imgData[idx + 2] / 255);
+        } else {
+          color.setHex(0x00bfff);
+        }
+        mesh.setColorAt(c, color);
+        ++c;
+      }
     }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    scene.add(mesh);
 
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    starGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const starMat = new THREE.PointsMaterial({
-      size: 0.095,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.92,
-    });
-    const stars = new THREE.Points(starGeo, starMat);
-    cosmos.add(stars);
-
+    let targetZ = initCameraZ;
+    let curZ = initCameraZ;
     const pointer = { x: 0, y: 0 };
-    let scrollProgress = 0;
+
+    const updateScrollTarget = () => {
+      const H = Math.max(1, document.documentElement.offsetHeight - window.innerHeight);
+      const r = Math.min(1, Math.max(0, window.scrollY / H));
+      targetZ = initCameraZ + (targetCameraZ - initCameraZ) * r;
+    };
 
     const onPointerMove = (e: PointerEvent) => {
       pointer.x = (e.clientX / (window.innerWidth || 1) - 0.5) * 2;
       pointer.y = (e.clientY / (window.innerHeight || 1) - 0.5) * 2;
     };
 
-    const onScroll = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      scrollProgress = window.scrollY / maxScroll;
-    };
-
     const onResize = () => {
       const size = getSize();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(size.w, size.h, false);
       camera.aspect = size.w / size.h;
       camera.updateProjectionMatrix();
-      renderer.setSize(size.w, size.h);
     };
 
+    window.addEventListener("scroll", updateScrollTarget, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
+    updateScrollTarget();
 
-    const clock = new THREE.Clock();
     let rafId = 0;
-    let curScroll = 0;
-    let assemble = 0;
-
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
-      curScroll += (scrollProgress - curScroll) * 0.06;
-
-      // Initial Particle Assembly ease-out into space starfield
-      if (assemble < 1) {
-        assemble = Math.min(1, assemble + 0.014);
-        const ease = 1 - Math.pow(1 - assemble, 3);
-        const attr = starGeo.getAttribute("position") as THREE.BufferAttribute;
-        const arr = attr.array as Float32Array;
-        for (let i = 0; i < count * 3; i++) {
-          arr[i] = scatterPos[i] + (targetPos[i] - scatterPos[i]) * ease;
-        }
-        attr.needsUpdate = true;
-      }
-
-      // Scroll-driven Space Flight Camera (flies forward through warp rings!)
-      camera.position.z = 12 - curScroll * 10.5;
-      camera.position.x = pointer.x * 0.85;
-      camera.position.y = 0.2 - curScroll * 1.4 - pointer.y * 0.55;
-      camera.lookAt(pointer.x * 0.3, -curScroll * 1.2, -8);
-
-      // Planet, Rings & Moon Orbit
-      planetGroup.rotation.y = t * 0.14 + curScroll * 1.1;
-      ring1.rotation.z = t * 0.25;
-      ring2.rotation.z = -t * 0.18;
-      moon.position.set(Math.cos(t * 0.7) * 3.2, Math.sin(t * 0.45) * 0.8, Math.sin(t * 0.7) * 3.2);
-
-      // Warp Rings & Nebula Knot
-      warpRings.forEach((ring, idx) => {
-        ring.rotation.z = t * (0.08 + idx * 0.03) * (idx % 2 === 0 ? 1 : -1) + curScroll * 1.5;
-      });
-      knotMesh.rotation.x = t * 0.08 + curScroll * 1.4;
-      knotMesh.rotation.y = t * 0.11;
-
-      stars.rotation.z = t * 0.012 + curScroll * 0.25;
-
+      curZ += (targetZ - curZ) * 0.085;
+      camera.position.z = curZ;
+      camera.position.x += (pointer.x * 2.5 - camera.position.x) * 0.05;
+      camera.position.y += (-pointer.y * 1.8 - camera.position.y) * 0.05;
       renderer.render(scene, camera);
     };
-
     animate();
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", updateScrollTarget);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      geom.dispose();
+      mat.dispose();
       renderer.dispose();
     };
   }, []);
@@ -269,7 +208,7 @@ export default function CinematicQuantumBackdrop() {
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-95"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden [&>canvas]:block [&>canvas]:h-full [&>canvas]:w-full"
     />
   );
 }
