@@ -76,26 +76,26 @@ export default function CinematicQuantumBackdrop() {
     planetGroup.add(planetWire);
 
     const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.65, 0.028, 12, 110),
+      new THREE.TorusGeometry(2.65, 0.04, 12, 110),
       new THREE.MeshStandardMaterial({
         color: 0x00bfff,
         emissive: 0x00bfff,
-        emissiveIntensity: 0.6,
+        emissiveIntensity: 0.85,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.85,
       })
     );
     ring1.rotation.set(Math.PI / 2.4, 0.25, 0);
     planetGroup.add(ring1);
 
     const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(3.15, 0.018, 12, 110),
+      new THREE.TorusGeometry(3.15, 0.026, 12, 110),
       new THREE.MeshStandardMaterial({
         color: 0x8a2be2,
         emissive: 0x8a2be2,
-        emissiveIntensity: 0.65,
+        emissiveIntensity: 0.85,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.78,
       })
     );
     ring2.rotation.set(Math.PI / 2.2, -0.35, 0);
@@ -103,11 +103,11 @@ export default function CinematicQuantumBackdrop() {
 
     // Orbiting Quantum Moon
     const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 18, 18),
+      new THREE.SphereGeometry(0.28, 18, 18),
       new THREE.MeshStandardMaterial({
         color: 0x00ff7f,
         emissive: 0x00ff7f,
-        emissiveIntensity: 0.75,
+        emissiveIntensity: 0.95,
       })
     );
     planetGroup.add(moon);
@@ -117,11 +117,11 @@ export default function CinematicQuantumBackdrop() {
     const warpRings: THREE.Mesh[] = [];
     const ringColors = [0x00bfff, 0x8a2be2, 0x00ff7f, 0x00bfff];
     for (let i = 0; i < 4; i++) {
-      const rGeo = new THREE.TorusGeometry(4.8 + i * 0.45, 0.016, 12, 120);
+      const rGeo = new THREE.TorusGeometry(4.8 + i * 0.45, 0.032, 12, 120);
       const rMat = new THREE.MeshBasicMaterial({
         color: ringColors[i],
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.36,
       });
       const mesh = new THREE.Mesh(rGeo, rMat);
       mesh.position.set(-1.5 + i * 0.6, -0.3, -2 - i * 4.5);
@@ -176,10 +176,10 @@ export default function CinematicQuantumBackdrop() {
     starGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     starGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     const starMat = new THREE.PointsMaterial({
-      size: 0.06,
+      size: 0.095,
       vertexColors: true,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.92,
     });
     const stars = new THREE.Points(starGeo, starMat);
     cosmos.add(stars);

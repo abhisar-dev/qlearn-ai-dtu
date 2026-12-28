@@ -9,9 +9,9 @@ export function PageTransition3D({ children }: { children: ReactNode }) {
   return (
     <motion.div
       key={pathname}
-      initial={{ opacity: 0, y: 18, scale: 0.985, rotateX: 3 }}
+      initial={{ opacity: 0, y: 26, scale: 0.97, rotateX: 5 }}
       animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       style={{ transformPerspective: 1200 }}
     >
       {children}

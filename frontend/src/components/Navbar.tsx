@@ -353,10 +353,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-canvas text-ink">
+    <div className="flex min-h-screen bg-transparent text-ink">
       {/* Persistent Desktop Sidebar Rail */}
       <aside
-        className={`hidden shrink-0 border-r border-line bg-rail transition-[width] duration-150 lg:sticky lg:top-0 lg:block lg:h-screen print:hidden ${
+        className={`hidden shrink-0 border-r border-line bg-rail/80 backdrop-blur-md transition-[width] duration-150 lg:sticky lg:top-0 lg:block lg:h-screen print:hidden ${
           collapsed ? "w-[56px]" : "w-[228px]"
         }`}
       >
@@ -449,7 +449,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </main>
 
         {!isWorkspaceRoute && (
-          <footer className="border-t border-line bg-canvas print:hidden">
+          <footer className="border-t border-line bg-canvas/70 backdrop-blur-md print:hidden">
             <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-[11px] text-ink-subtle sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <p>
                 <span className="font-medium text-ink-muted">QLearn AI</span>
