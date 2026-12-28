@@ -79,3 +79,33 @@ def test_env_example_and_compose_hygiene():
     compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
     assert "services:" in compose
     assert "postgres" in compose.lower()
+
+
+def test_cookie_secure_consistent_in_staging_and_strict_endpoint_schemas(client, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import Response
+    from app.api.v1 import auth as auth_mod
+
+    # _set_auth_cookie and _clear_auth_cookie must both emit Secure in staging/prod
+    for env_name, expected_secure in [("development", False), ("test", False), ("staging", True), ("production", True)]:
+        fake_settings = SimpleNamespace(
+            environment=env_name,
+            cookie_secure=False,
+            auth_cookie_name="qlearn_session",
+            jwt_expire_minutes=60,
+        )
+        monkeypatch.setattr(auth_mod, "get_settings", lambda s=fake_settings: s)
+        r_set = Response()
+        auth_mod._set_auth_cookie(r_set, "tok")
+        r_clr = Response()
+        auth_mod._clear_auth_cookie(r_clr)
+        assert ("Secure" in r_set.headers["set-cookie"]) is expected_secure
+        assert ("Secure" in r_clr.headers["set-cookie"]) is expected_secure
+
+    # Code Lab / Algorithm endpoints reject bool shots, negative/huge seeds, invalid hamiltonian_mode
+    assert client.post("/api/v1/code/parse", json={"code": "qc = QuantumCircuit(1)\nqc.h(0)", "shots": True}).status_code == 422
+    assert client.post("/api/v1/code/parse", json={"code": "qc = QuantumCircuit(1)\nqc.h(0)", "seed": -1}).status_code == 422
+    assert client.post("/api/v1/algorithms/deutsch-jozsa/verify", json={"shots": True, "seed": 42}).status_code == 422
+    assert client.post("/api/v1/algorithms/deutsch-jozsa/verify", json={"shots": 128, "seed": -5}).status_code == 422
+    assert client.post("/api/v1/algorithms/vqe/optimize", json={"hamiltonian_mode": "unknown"}).status_code == 422
+    assert client.post("/api/v1/algorithms/vqe/optimize", json={"max_iter": True}).status_code == 422

@@ -61,3 +61,19 @@ def test_oversized_code_rejected():
     code = "from qiskit import QuantumCircuit\nqc = QuantumCircuit(1)\n" + ("qc.h(0)\n" * 2000)
     with pytest.raises(CodeParseError):
         parse_qiskit_dsl(code)
+
+
+@pytest.mark.parametrize(
+    "bad_code",
+    [
+        "qc = QuantumCircuit(2, 2)\nqc.measure(-1, 0)",
+        "qc = QuantumCircuit(1)\nqc.rx(1e7, 0)",
+        "qc = QuantumCircuit(2)\nqc.cx(0, 0)",
+        "qc = QuantumCircuit(2)\nqc.swap(0, 0)",
+        "qc = QuantumCircuit(2)\nqc.h(5)",
+    ],
+)
+def test_inline_invalid_gate_and_measure_raise_code_parse_error(bad_code):
+    """Ensure invalid arguments raise CodeParseError (HTTP 422), never raw Pydantic ValidationError (HTTP 500)."""
+    with pytest.raises(CodeParseError):
+        parse_qiskit_dsl(bad_code)

@@ -303,13 +303,29 @@ def parse_qiskit_dsl(source_code: str) -> Tuple[CircuitIR, List[str]]:
                         line=stmt.lineno,
                     )
                 for q, c in zip(qs, cs):
+                    if q < 0 or q >= num_qubits:
+                        raise CodeParseError(
+                            f"Qubit index {q} is out of range for a {num_qubits}-qubit circuit.",
+                            line=stmt.lineno,
+                        )
                     if c < 0 or c >= num_cbits:
                         raise CodeParseError(
                             f"Classical bit index {c} is out of range for {num_cbits} declared classical bit(s). "
                             "Declare classical bits explicitly, e.g. qc = QuantumCircuit(2, 2).",
                             line=stmt.lineno,
                         )
-                    measurements.append(MeasurementOperation(qubit=q, classical_bit=c))
+                    if len(measurements) >= settings.max_qubits:
+                        raise CodeParseError(
+                            f"Circuit exceeds maximum allowed measurements ({settings.max_qubits}).",
+                            line=stmt.lineno,
+                        )
+                    try:
+                        measurements.append(MeasurementOperation(qubit=q, classical_bit=c))
+                    except Exception:
+                        raise CodeParseError(
+                            f"Invalid measurement mapping measure({q}, {c}).",
+                            line=stmt.lineno,
+                        )
                 measurement_seen = True
                 continue
 
@@ -339,7 +355,13 @@ def parse_qiskit_dsl(source_code: str) -> Tuple[CircuitIR, List[str]]:
                 if len(call.args) != 1:
                     raise CodeParseError(f"Gate '{method}' takes 1 qubit index.", line=stmt.lineno)
                 q = _eval_safe_int(call.args[0])
-                operations.append(GateOperation(gate=method, targets=[q]))  # type: ignore[arg-type]
+                try:
+                    operations.append(GateOperation(gate=method, targets=[q]))  # type: ignore[arg-type]
+                except Exception:
+                    raise CodeParseError(
+                        f"Invalid qubit argument ({q}) for gate '{method}'.",
+                        line=stmt.lineno,
+                    )
             elif method in ROTATION_GATES:
                 if len(call.args) != 2:
                     raise CodeParseError(
@@ -348,7 +370,13 @@ def parse_qiskit_dsl(source_code: str) -> Tuple[CircuitIR, List[str]]:
                     )
                 theta = _eval_safe_number(call.args[0])
                 q = _eval_safe_int(call.args[1])
-                operations.append(GateOperation(gate=method, targets=[q], parameters=[theta]))  # type: ignore[arg-type]
+                try:
+                    operations.append(GateOperation(gate=method, targets=[q], parameters=[theta]))  # type: ignore[arg-type]
+                except Exception:
+                    raise CodeParseError(
+                        f"Invalid arguments for '{method}(theta, qubit)': angle must be finite within [-1e6, 1e6] and qubit index must be valid.",
+                        line=stmt.lineno,
+                    )
             elif method in CONTROLLED_GATES:
                 if len(call.args) != 2:
                     raise CodeParseError(
@@ -357,13 +385,25 @@ def parse_qiskit_dsl(source_code: str) -> Tuple[CircuitIR, List[str]]:
                     )
                 ctrl = _eval_safe_int(call.args[0])
                 tgt = _eval_safe_int(call.args[1])
-                operations.append(GateOperation(gate=method, controls=[ctrl], targets=[tgt]))  # type: ignore[arg-type]
+                try:
+                    operations.append(GateOperation(gate=method, controls=[ctrl], targets=[tgt]))  # type: ignore[arg-type]
+                except Exception:
+                    raise CodeParseError(
+                        f"Invalid arguments for '{method}({ctrl}, {tgt})': control and target must be valid distinct qubits.",
+                        line=stmt.lineno,
+                    )
             elif method in SWAP_GATES:
                 if len(call.args) != 2:
                     raise CodeParseError("swap(q1, q2) takes 2 qubit indices.", line=stmt.lineno)
                 q1 = _eval_safe_int(call.args[0])
                 q2 = _eval_safe_int(call.args[1])
-                operations.append(GateOperation(gate="swap", targets=[q1, q2]))
+                try:
+                    operations.append(GateOperation(gate="swap", targets=[q1, q2]))
+                except Exception:
+                    raise CodeParseError(
+                        f"Invalid arguments for 'swap({q1}, {q2})': qubits must be valid and distinct.",
+                        line=stmt.lineno,
+                    )
             else:
                 raise CodeParseError(
                     f"Unsupported or disallowed method '{method}()'. Supported gates: h, x, y, z, s, t, rx, ry, rz, cx, cz, swap, measure, measure_all.",

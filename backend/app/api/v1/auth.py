@@ -59,15 +59,19 @@ def _user_dict(user: User) -> dict:
     }
 
 
+def _cookie_secure() -> bool:
+    settings = get_settings()
+    return settings.cookie_secure or settings.environment.lower() not in {"development", "dev", "test", "testing"}
+
+
 def _set_auth_cookie(response: Response, token: str) -> None:
     settings = get_settings()
-    secure = settings.cookie_secure or settings.environment.lower() == "production"
     response.set_cookie(
         key=settings.auth_cookie_name,
         value=token,
         httponly=True,
         samesite="lax",
-        secure=secure,
+        secure=_cookie_secure(),
         max_age=settings.jwt_expire_minutes * 60,
         path="/",
     )
@@ -75,13 +79,12 @@ def _set_auth_cookie(response: Response, token: str) -> None:
 
 def _clear_auth_cookie(response: Response) -> None:
     settings = get_settings()
-    secure = settings.cookie_secure or settings.environment.lower() not in {"development", "dev", "test", "testing"}
     response.delete_cookie(
         key=settings.auth_cookie_name,
         path="/",
         samesite="lax",
         httponly=True,
-        secure=secure,
+        secure=_cookie_secure(),
     )
 
 

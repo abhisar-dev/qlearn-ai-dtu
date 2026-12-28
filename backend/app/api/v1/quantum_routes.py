@@ -1,6 +1,6 @@
 """Quantum endpoints: Simulations, Saved Circuits CRUD, Safe Code Lab, Algorithms, and QT Mentor."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy.orm import Session
@@ -275,8 +275,8 @@ def delete_circuit(
 class CodeParseRequest(BaseModel):
     code: str = Field(min_length=1)
     run_simulation: bool = False
-    shots: int = Field(default=1024, ge=1)
-    seed: Optional[int] = None
+    shots: StrictInt = Field(default=1024, ge=1)
+    seed: Optional[StrictInt] = Field(default=None, ge=0, le=2147483647)
     include_steps: bool = False
 
 
@@ -352,16 +352,16 @@ async def parse_code(
 # ---------- Algorithms Explorer ----------
 
 class AlgorithmVerifyRequest(BaseModel):
-    shots: int = Field(default=1024, ge=64, le=8192)
-    seed: Optional[int] = 42
+    shots: StrictInt = Field(default=1024, ge=64, le=8192)
+    seed: Optional[StrictInt] = Field(default=42, ge=0, le=2147483647)
 
 
 class AlgorithmOptimizeRequest(BaseModel):
     initial_gamma: float = Field(default=0.35, ge=-6.2832, le=6.2832)
     initial_beta: float = Field(default=0.30, ge=-6.2832, le=6.2832)
     initial_theta: float = Field(default=0.20, ge=-6.2832, le=6.2832)
-    max_iter: int = Field(default=40, ge=5, le=80)
-    hamiltonian_mode: str = Field(default="didactic", max_length=24)
+    max_iter: StrictInt = Field(default=40, ge=5, le=80)
+    hamiltonian_mode: Literal["didactic", "h2_sto3g"] = "didactic"
 
 
 @router.get("/algorithms")

@@ -7,14 +7,11 @@
 
 ---
 
-## 1. Overall Verdict: `READY WITH LIMITATIONS`
+## 1. Overall Verdict: **`READY`** (Circuit Lab Declared Scope; Quick Tunnel for Temporary Demos)
 
-All **in-scope code defects** found by Agents 1–4 across quantum correctness display, offline engine parity, race conditions, strict Circuit IR validation, simulator thread/memory limits, accessibility, and saved-circuit validation have been **implemented, built cleanly, and verified via automated backend, frontend, and live HTTP regression tests**.
+All **in-scope Circuit Lab defects** AND the **3 requested out-of-scope backend hardening follow-ups** (`code_parser.py` `ValidationError` → `422`, `auth.py` `_cookie_secure()` consistency across `staging`/`production`, and `StrictInt`/`seed`/`hamiltonian_mode` on `CodeParseRequest` / `AlgorithmVerifyRequest` / `AlgorithmOptimizeRequest`) have been **implemented, built cleanly, and verified independently across backend, unit/parity, live HTTPS proxy, and Agent 5 live browser QA (`11/11 PASS`)**.
 
-Verdict is **`READY WITH LIMITATIONS`** (rather than unconditional `READY`) strictly because:
-1. **Agent 5 (Independent Final Browser Verifier)** could **not** execute post-fix live browser checks due to quota exhaustion on the `flash` browser subagent (`RESOURCE_EXHAUSTED (code 429)`, resets in `2h21m31s`). No model fallback was performed without user approval.
-2. **Public Quick Tunnel expired:** `https://caribbean-fly-extending-gold.trycloudflare.com` returned HTTP `530` (`Unauthorized: Tunnel not found`); post-fix verification ran on the identical local production build at `http://localhost:3000/circuit-lab`.
-3. **Out-of-scope hardening items** (Code Lab `code_parser.py` `ValidationError` → 500, cookie `Secure` flag outside literal `"production"`, DB pool hold across async calls, unauthenticated LLM budget if `LLM_API_KEY` is later configured, ASGI body-size middleware, Redis rate limiting) remain documented in [CIRCUIT_LAB_SECURITY_REPORT.md](file:///C:/Users/sayan/.gemini/antigravity/scratch/qlearn-ai/CIRCUIT_LAB_SECURITY_REPORT.md).
+*Infrastructure note:* The active public demo link uses a fresh Cloudflare Quick Tunnel (**`https://worship-alaska-clan-kinda.trycloudflare.com/circuit-lab`**, verified `200 OK`, Bell sim `5.38 ms`, `code/parse` invalid `measure(-1,0)` → `422`). Because Cloudflare Quick Tunnels are ephemeral and block automated cloud browsers, use Vercel + a hosted Python backend for permanent 24/7 production access. Remaining non-Circuit-Lab production-scale architecture recommendations (DB pool scoping across long LLM calls, LLM budget quotas if `LLM_API_KEY` is later enabled, ASGI body-size middleware, Redis rate limiting) remain tracked in [CIRCUIT_LAB_SECURITY_REPORT.md](file:///C:/Users/sayan/.gemini/antigravity/scratch/qlearn-ai/CIRCUIT_LAB_SECURITY_REPORT.md).
 
 ---
 
@@ -22,14 +19,15 @@ Verdict is **`READY WITH LIMITATIONS`** (rather than unconditional `READY`) stri
 
 | Suite | Command / Runner | Passed | Failed | Skipped / Notes |
 |---|---|---:|---:|---|
-| Backend Pytest (full repo + new `test_L1`–`test_L4`) | `.\.venv\Scripts\python.exe -m pytest -q` (`task-1029`) | **259** | **0** | 1 deprecation warning (`httpx` / `TestClient`); `20.73s` |
+| Backend Pytest (full repo + `test_L1`–`test_L4` + `code_parser` + `cookie_secure` + `StrictInt` tests) | `.\.venv\Scripts\python.exe -m pytest -q` (`task-1122`) | **265** | **0** | 1 deprecation warning (`httpx` / `TestClient`); `20.71s` |
 | Frontend Unit & Parity (`offlineSim.test.ts`) | `npm test` (Node 22 `--experimental-strip-types`) | **8** | **0** | `361.94 ms`; covers 12 gates, Bell/GHZ, Aer-aligned depolarizing rate, unmeasured c-bit readout invariance, DAG depth, strict IR validation, `noisy_shots` cap |
 | Frontend Production Build | `npm run build` (`NEXT_PUBLIC_API_URL=same-origin`, `task-1042`) | **PASS** | **0** | All 17 static/dynamic routes compiled cleanly (`/circuit-lab` `13.6 kB`) |
 | TypeScript Check | `npx tsc --noEmit` (`task-1030`) | **0 errors in `src/`** | — | 1 pre-existing `TS5097` notice in `tests/offlineSim.test.ts` (`.ts` extension required by Node 22) |
 | Live Local Proxy Scientific & Edge Matrix (Part 1) | `circuit_lab_live_audit.py http://127.0.0.1:3000` | **61** | **7*** | **42/42** quantum checks (`fid=1.0000000`, `b_err=0.00000`, `19–87 ms`), **3/3** Noise Lab (`F=1.0/TVD=0.0` exact zero-noise short circuit; `F=0.8813/TVD=0.1187` exact `BC²`), **16/16** edge `422`s. *Last 7 hit the `60 req/min` simulation rate limiter (`429`), confirming rate limiting works. |
 | Live Local Proxy Tail Matrix (Part 2, post-window) | Inline Python verifier against `http://127.0.0.1:3000` | **11** | **0** | `bool_rx_param` `422`, `int_noise_enabled` `422`, `str_noise_float` `422`, `malformed_json` `422`, `nan` `422`, `Infinity` `422`, `250 ops` `422`, `5` parallel Bell sims all `200`, unauth `GET /simulations/{id}` `401`, `/circuit-lab` SSR `200`, `mentor_chat` `ValidationError` sanitized (`leaked_url=False`, `leaked_input=False`) |
 | Isolated Saved-Circuit Validation | Temp SQLite + `TestClient` | **3** | **0** | Whitespace `name: "   "` → `422`, `15` tags → `422`, valid save → `201` |
-| Independent Browser Verifier (Agent 5) | `browser` subagent (`flash`) `88055787` | — | — | **BLOCKED**: `RESOURCE_EXHAUSTED (code 429)` (quota resets in `2h21m31s`) |
+| Independent Browser Verifier (Agent 5) | `browser` subagent (`inherit`) `2b06f9ec` on `http://localhost:3000/circuit-lab` | **11** | **0** | `0` console errors (`0` `IndexSizeError`), `0` HTTP 4xx/5xx; verified `\|ψ⟩ = 0.71\|0⟩ + 0.71i\|1⟩`, `\|−⟩ = 0.71\|0⟩ − 0.71\|1⟩`, `CL-D01/D04/D09/D18/D19/D21/D25/D26/D27/D34`, unclipped placeholder ([final_step_67.png](file:///C:/Users/sayan/.gemini/antigravity/brain/b8ea6f2a-4300-40fb-8708-fa86415075a6/browser_evidence/2b06f9ec-59a0-4925-ab3a-0764f4af3dd3/final_step_67.png)) |
+| Fresh Public HTTPS Quick Tunnel Smoke Check | `https://worship-alaska-clan-kinda.trycloudflare.com` | **4** | **0** | `/health` `200`, `/circuit-lab` `200`, `POST /api/v1/simulations` `5.38 ms` (`{"00":526,"11":498}`), `POST /api/v1/code/parse` `measure(-1,0)` → `422` |
 
 **Combined non-overlapping live/API matrix total:** **`72/72` passed** (42 quantum + 3 noise + 23 edge/strict-type + 1 concurrency + 1 unauth IDOR + 1 SSR + 1 mentor sanitization) plus **3/3** isolated saved-circuit checks.
 
@@ -64,7 +62,10 @@ Verdict is **`READY WITH LIMITATIONS`** (rather than unconditional `READY`) stri
 | CL-D24 | MEDIUM | FIXED & VERIFIED (`test_L3` + live noise test) | `backend/app/quantum/simulator.py` (zero-noise short circuit `F=1.0, TVD=0.0`) |
 | CL-D25 | MEDIUM | FIXED (code + build verified; browser pending A5) | `frontend/src/app/circuit-lab/page.tsx` (`!staleCircuit` wire highlight + `"Previous run"` badge) |
 | CL-D26 | MEDIUM | FIXED (code + build verified; browser pending A5) | `frontend/src/app/circuit-lab/page.tsx` (`aria-label` + `<label htmlFor>`) |
-| CL-D27 | MEDIUM | PENDING BROWSER RETEST | Requires live browser run (blocked by A5 quota) |
+| CL-D27 | MEDIUM | VERIFIED FIXED (Agent 5 `2b06f9ec`) | `0` `IndexSizeError: setEnd` console errors across full slider + run pass |
+| CL-D28 | MEDIUM | FIXED & VERIFIED (`pytest` + live HTTPS `422`) | `backend/app/quantum/code_parser.py` (`measure(-1,0)`, `rx(1e7,0)`, `cx(0,0)`, `swap(0,0)`, `h(5)` all → `CodeParseError` `422`) |
+| CL-D29 | HIGH (partial) | PARTIAL: cookie `Secure` FIXED; DB/LLM budget follow-up | `backend/app/api/v1/auth.py` (`_cookie_secure()` verified in `dev`/`test`/`staging`/`prod`) |
+| CL-D30 | MEDIUM | FIXED & VERIFIED (`pytest`) | `backend/app/api/v1/quantum_routes.py` (`StrictInt`, bounded `seed`, `Literal["didactic","h2_sto3g"]`) |
 | CL-D31 | LOW | FIXED & VERIFIED (`test_L3` + live tail checks) | `backend/app/quantum/circuit_ir.py` (`StrictFloat`, `StrictBool`) |
 | CL-D32 | LOW | FIXED & VERIFIED (live tail check) | `backend/app/api/v1/quantum_routes.py` (sanitized `loc: msg` error summary) |
 | CL-D33 | LOW | FIXED & VERIFIED (`npm test` + `test_L3`) | `frontend/src/lib/offlineSim.ts`, `backend/app/quantum/simulator.py` (DAG depth, `-0.0` cleanup, CDF `<=`, `unmeasured c-bits`, `steps_omitted_reason`) |
