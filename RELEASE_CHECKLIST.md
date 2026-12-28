@@ -15,7 +15,7 @@
 | G09 | Circuit builder works | PASS | 1–8 qubits, 12 gates, drag-and-drop, vertical connectors, `θ` labels, IR import/export, step scrubber |
 | G10 | Circuit IR validated | PASS | `CIRCUIT_IR_SCHEMA.md`, `StrictInt`, dup qubit/cbit check, seed bounds, client `validateLoadedIR` |
 | G11 | Qiskit simulation works | PASS | Real Qiskit 2.6.3 + Aer 0.18.4, slot concurrency guard, step snapshots |
-| G12 | Quantum scientific tests pass | PASS | 76/76 pytest (incl. Aer `NoiseModel` & weighted QAOA) + `offlineSim.ts` Node math check + Critic fixes |
+| G12 | Quantum scientific tests pass | PASS | 80/80 pytest (incl. real H₂ STO-3G VQE `<1.6 mHa`, Aer `NoiseModel`, QAOA) + 4/4 `npm test` (`offlineSim.ts`) |
 | G13 | Visualizations match actual results | PASS | Recharts histograms/probabilities, partial-trace Bloch spheres, statevector table, step scrubber |
 | G14 | QT uses genuine application context | PASS | Real IR + Aer summary + Bloch purity + separable check + suggested runnable circuit + `x-goog-api-key` |
 | G15 | Algorithm implementations verified | PASS | All 5 PDF algorithms (DJ, Grover, Teleportation, QAOA, VQE) + BV `'110'`, COBYLA optimizers, dynamic `if_test` uncompute |
@@ -23,9 +23,9 @@
 | G17 | Learning modules functional | PASS | 11 lessons, backend-graded knowledge checks, starter circuits simulated, 9 animations |
 | G18 | Quizzes and challenges functional | PASS | 3 quizzes (`StrictInt`, server-only keys), 4 challenges (12 gates, ordered 1–4, phase-sensitive fidelity) |
 | G19 | Progress and saved circuits persist | PASS | Verified across logout/login in both pytest and live browser E2E |
-| G20 | PWA and low-bandwidth objectives evaluated | PASS (Offline ≤4q Engine) | Manifest, PNG icons (`192`/`512`), `sw.js` (caches `/circuit-lab`), `/offline`, plus verified ≤4q JS fallback (`offlineSim.ts`) |
-| G21 | Security audit completed | PASS (with residual notes) | Red Team (`3503260f`) remediated + v1.2 Passport opt-in privacy, HMAC digest, Instructor RBAC, CSV formula escaping |
-| G22 | Critical end-to-end journeys pass | PARTIALLY VERIFIED (v1.2) | v1.0 `11/11` & v1.1 `6/6` browser PASS; v1.2 routes/APIs live HTTP + pytest PASS (browser subagent `d638774a` TLS timeout) |
-| G23 | Regression suite passes | PASS | 76/76 pytest passed + Alembic `0003` + Next.js rebuild |
+| G20 | PWA and low-bandwidth objectives evaluated | PASS (Offline ≤4q + Noise + Steps) | Manifest, PNG icons (`192`/`512`), `sw.js`, `/offline`, plus `offlineSim.ts` (steps + Monte Carlo Kraus noise) |
+| G21 | Security audit completed | PASS (with residual notes) | Red Team (`3503260f`) remediated + Passport opt-in privacy, HMAC digest, Instructor RBAC, CSV formula escaping |
+| G22 | Critical end-to-end journeys pass | PASS | v1.0 `11/11`, v1.1 `6/6`, **v1.2.1 `7/7` live browser QA (`de7d053d`, 0 console errors)** |
+| G23 | Regression suite passes | PASS | 80/80 pytest + 4/4 `npm test` + PG DDL compile + Next.js rebuild |
 | G24 | Reproducible setup verified | PASS | `requirements.txt`, `requirements.lock`, `package-lock.json`, `.env.example`, `scripts/dev.ps1`, `scripts/dev.sh` |
 | G25 | Deployment instructions verified | PARTIALLY IMPLEMENTED | Dockerfiles & hardened Compose authored & reviewed; Docker daemon unavailable on host |

@@ -231,6 +231,78 @@ _LANGUAGE_INTROS = {
 }
 
 
+_LANG_COPY: Dict[str, Dict[str, str]] = {
+    "hinglish": {
+        "circuit": "**Aapka Active Circuit:** {summary}",
+        "sim_hdr": "**Grounded Simulation Output (Qiskit Aer, {shots} shots):**",
+        "sim_probs": "- Ideal statevector probabilities (`q0_left`): {probs}",
+        "sim_counts": "- Asli finite-shot measurement counts (`{order}`): {counts}",
+        "sim_note": "Yaad rakhein: Ideal probabilities `|α|²` se aati hain, jabki measurement counts finite shots ki wajah se thoda fluctuate karte hain.",
+        "entangled": "**Verified Entanglement (Partial Trace):** Qubit(s) `{qs}` ka reduced Bloch radius `< 1.0` hai — ye genuine multi-qubit entanglement confirm karta hai.",
+        "separable": "**Separability Check (Partial Trace):** Sabhi qubits ka Bloch radius `≈ 1.0` (purity `1.0`) hai. `H` ya `CNOT` hone ke bawajood final state **separable (entangled nahi)** hai.",
+        "unrun": "**Simulation Status:** Ye circuit abhi **run nahi hua hai**. Statevector ya entanglement verify karne ke liye pehle **Run Simulation** click karein.",
+        "step_ent": "Entangled qubits ke reduced Bloch vector radius ko sphere ke andar chhota hota hua dekhein.",
+        "step_cmp": "Ideal statevector probabilities (`|α|²`) aur finite-shot Aer counts ki tulna karein.",
+        "step_run": "Probabilities aur Bloch purity verify karne ke liye Qiskit Aer par circuit run karein.",
+        "superposition": "**Concept — Superposition:** Ek pure qubit state `|ψ⟩ = α|0⟩ + β|1⟩` hota hai jahan `|α|² + |β|² = 1`. Classical coin se alag, `α` aur `β` ka complex **phase** interference allow karta hai.",
+        "entanglement": "**Concept — Entanglement:** Jab multi-qubit state ko alag-alag `|ψ_A⟩ ⊗ |ψ_B⟩` mein nahi tod sakte, to wo entangled hoti hai (jaise Bell state `(|00⟩ + |11⟩)/√2`).",
+        "interference": "**Concept — Interference:** Quantum amplitudes seedhe add hote hain — in-phase paths strong hote hain aur opposite-phase cancel (`H·H|0⟩ = |0⟩`).",
+        "default": "**QT Mentor ({level} Level):** Circuit Lab mein `H(0)` aur `CNOT(0,1)` banakar Qiskit Aer run karein, phir statevector, Bloch purity ya counts poochhein!",
+    },
+    "hi": {
+        "circuit": "**आपका सक्रिय सर्किट:** {summary}",
+        "sim_hdr": "**सत्यापित सिमुलेशन परिणाम (Qiskit Aer, {shots} shots):**",
+        "sim_probs": "- आदर्श स्टेटवेक्टर प्रायिकताएँ (`q0_left`): {probs}",
+        "sim_counts": "- वास्तविक मापन गणना (`{order}`): {counts}",
+        "sim_note": "ध्यान दें: आदर्श प्रायिकताएँ `|α|²` से आती हैं, जबकि सीमित shots के कारण मापन गणना में हल्का सांख्यिकीय उतार-चढ़ाव होता है।",
+        "entangled": "**सत्यापित एन्टैंगलमेंट (Partial Trace):** क्यूबिट `{qs}` की घटी हुई Bloch त्रिज्या `< 1.0` है, जो वास्तविक मल्टी-क्यूबिट एन्टैंगलमेंट की पुष्टि करती है।",
+        "separable": "**पृथक्करणीयता जाँच (Partial Trace):** सभी क्यूबिट की Bloch त्रिज्या `≈ 1.0` (purity `1.0`) है — अंतिम अवस्था **separable (एन्टैंगल्ड नहीं)** है।",
+        "unrun": "**सिमुलेशन स्थिति:** यह सर्किट अभी **चलाया नहीं गया है**। परिणाम या एन्टैंगलमेंट जाँचने से पहले **Run Simulation** दबाएँ।",
+        "step_ent": "एन्टैंगल्ड क्यूबिट के Bloch वेक्टर को गोले के अंदर सिकुड़ते हुए देखें।",
+        "step_cmp": "आदर्श प्रायिकताओं (`|α|²`) की तुलना वास्तविक Aer शॉट काउंट्स से करें।",
+        "step_run": "प्रायिकता और Bloch शुद्धता जाँचने के लिए Qiskit Aer सिमुलेशन चलाएँ।",
+        "superposition": "**संकल्पना — सुपरपोजिशन:** शुद्ध क्यूबिट `|ψ⟩ = α|0⟩ + β|1⟩` में होता है जहाँ `|α|² + |β|² = 1`। इसका जटिल **phase** इंटरफ़ेरेंस संभव बनाता है।",
+        "entanglement": "**संकल्पना — एन्टैंगलमेंट:** ऐसी अवस्था जिसे `|ψ_A⟩ ⊗ |ψ_B⟩` में गुणनखंडित नहीं किया जा सकता (जैसे Bell अवस्था `(|00⟩ + |11⟩)/√2`)।",
+        "interference": "**संकल्पना — इंटरफ़ेरेंस:** समान चरण के आयाम जुड़ते हैं और विपरीत चरण कटते हैं (`H·H|0⟩ = |0⟩`)।",
+        "default": "**QT मेंटर ({level} स्तर):** Circuit Lab में `H(0)` और `CNOT(0,1)` बनाकर चलाएँ, फिर आयाम, Bloch शुद्धता या मापन काउंट्स के बारे में पूछें!",
+    },
+    "bn": {
+        "circuit": "**আপনার সক্রিয় সার্কিট:** {summary}",
+        "sim_hdr": "**যাচাইকৃত সিমুলেশন ফলাফল (Qiskit Aer, {shots} shots):**",
+        "sim_probs": "- আদর্শ স্টেটভেক্টর সম্ভাবনা (`q0_left`): {probs}",
+        "sim_counts": "- বাস্তব পরিমাপ গণনা (`{order}`): {counts}",
+        "sim_note": "মনে রাখুন: আদর্শ সম্ভাবনা `|α|²` থেকে আসে, আর সীমিত shots-এর কারণে গণনায় সামান্য পরিসংখ্যানগত পার্থক্য থাকে।",
+        "entangled": "**যাচাইকৃত এনট্যাঙ্গলমেন্ট (Partial Trace):** কিউবিট `{qs}`-এর Bloch ব্যাসার্ধ `< 1.0`, যা প্রকৃত মাল্টি-কিউবিট এনট্যাঙ্গলমেন্ট নিশ্চিত করে।",
+        "separable": "**পৃথকীকরণ পরীক্ষা (Partial Trace):** সব কিউবিটের Bloch ব্যাসার্ধ `≈ 1.0` (purity `1.0`) — চূড়ান্ত অবস্থাটি **separable (এনট্যাঙ্গলড নয়)**।",
+        "unrun": "**সিমুলেশন অবস্থা:** এই সার্কিটটি এখনও **চালানো হয়নি**। ফলাফল দেখার আগে **Run Simulation** ক্লিক করুন।",
+        "step_ent": "এনট্যাঙ্গলড কিউবিটের Bloch ভেক্টর গোলকের ভেতরে ছোট হয়ে যাওয়া পর্যবেক্ষণ করুন।",
+        "step_cmp": "আদর্শ সম্ভাবনা (`|α|²`)-র সাথে বাস্তব Aer শট কাউন্ট তুলনা করুন।",
+        "step_run": "সম্ভাবনা ও Bloch purity যাচাই করতে Qiskit Aer-এ সার্কিট চালান।",
+        "superposition": "**ধারণা — সুপারপজিশন:** একটি বিশুদ্ধ কিউবিট `|ψ⟩ = α|0⟩ + β|1⟩` (`|α|² + |β|² = 1`)। এর জটিল **phase** ইন্টারফেরেন্স ঘটাতে পারে।",
+        "entanglement": "**ধারণা — এনট্যাঙ্গলমেন্ট:** যে বহু-কিউবিট অবস্থা `|ψ_A⟩ ⊗ |ψ_B⟩` আকারে আলাদা করা যায় না (যেমন Bell অবস্থা `(|00⟩ + |11⟩)/√2`)।",
+        "interference": "**ধারণা — ইন্টারফেরেন্স:** একই দশার অ্যাম্প্লিটিউড যুক্ত হয় ও বিপরীত দশার অ্যাম্প্লিটিউড বাতিল হয় (`H·H|0⟩ = |0⟩`)।",
+        "default": "**QT মেন্টর ({level} স্তর):** Circuit Lab-এ `H(0)` ও `CNOT(0,1)` তৈরি করে চালান, তারপর স্টেটভেক্টর বা কাউন্ট নিয়ে প্রশ্ন করুন!",
+    },
+    "ta": {
+        "circuit": "**உங்கள் செயலில் உள்ள சர்க்கியூட்:** {summary}",
+        "sim_hdr": "**சரிபார்க்கப்பட்ட சிமுலேஷன் முடிவுகள் (Qiskit Aer, {shots} shots):**",
+        "sim_probs": "- இலட்சிய நிகழ்தகவுகள் (`q0_left`): {probs}",
+        "sim_counts": "- உண்மையான அளவீட்டு எண்ணிக்கைகள் (`{order}`): {counts}",
+        "sim_note": "குறிப்பு: இலட்சிய நிகழ்தகவுகள் `|α|²` மூலம் கணக்கிடப்படுகின்றன; குறைந்த shots காரணமாக எண்ணிக்கைகளில் சிறிய புள்ளியியல் மாற்றம் இருக்கும்.",
+        "entangled": "**சரிபார்க்கப்பட்ட என்டாங்கிள்மென்ட் (Partial Trace):** கியூபிட் `{qs}`-ன் Bloch ஆரம் `< 1.0`, இது உண்மையான பல-கியூபிட் என்டாங்கிள்மென்ட்டை உறுதி செய்கிறது।",
+        "separable": "**பிரித்தறியும் சோதனை (Partial Trace):** அனைத்து கியூபிட்களின் Bloch ஆரம் `≈ 1.0` (purity `1.0`) — இறுதி நிலை **separable (என்டாங்கிள் ஆகவில்லை)**.",
+        "unrun": "**சிமுலேஷன் நிலை:** இந்த சர்க்கியூட் இன்னும் **இயக்கப்படவில்லை**. முடிவுகளைப் பார்க்க முதலில் **Run Simulation** அழுத்தவும்.",
+        "step_ent": "என்டாங்கிள் ஆன கியூபிட்களின் Bloch ஆரம் கோளத்தின் உள்ளே சுருங்குவதை கவனிக்கவும்.",
+        "step_cmp": "இலட்சிய நிகழ்தகவுகளுடன் (`|α|²`) Aer அளவீட்டு எண்ணிக்கைகளை ஒப்பிடவும்.",
+        "step_run": "நிகழ்தகவு மற்றும் Bloch தூய்மையை சரிபார்க்க Qiskit Aer-ல் இயக்கவும்.",
+        "superposition": "**கருத்து — சூப்பர்பொசிஷன்:** ஒரு தூய கியூபிட் `|ψ⟩ = α|0⟩ + β|1⟩` (`|α|² + |β|² = 1`). இதன் சிக்கலான **phase** இடைமறிப்பை (interference) உருவாக்குகிறது.",
+        "entanglement": "**கருத்து — என்டாங்கிள்மென்ட்:** `|ψ_A⟩ ⊗ |ψ_B⟩` எனப் பிரிக்க முடியாத பல-கியூபிட் நிலை (உதா: Bell நிலை `(|00⟩ + |11⟩)/√2`).",
+        "interference": "**கருத்து — இடைமறிப்பு (Interference):** ஒரே கட்ட வீச்சுகள் சேரும்; எதிர்க்கட்ட வீச்சுகள் ரத்தாகும் (`H·H|0⟩ = |0⟩`).",
+        "default": "**QT வழிகாட்டி ({level} நிலை):** Circuit Lab-ல் `H(0)` மற்றும் `CNOT(0,1)` உருவாக்கி இயக்கி, முடிவுகள் பற்றி கேளுங்கள்!",
+    },
+}
+
+
 def _build_offline_grounded_answer(
     question: str,
     learner_level: str,
@@ -242,6 +314,7 @@ def _build_offline_grounded_answer(
 ) -> Dict[str, Any]:
     """Produce a scientifically accurate, context-grounded answer without inventing data."""
     q_lower = question.lower()
+    lc = _LANG_COPY.get(language)
     steps: List[str] = []
     sections: List[str] = []
 
@@ -254,7 +327,8 @@ def _build_offline_grounded_answer(
         steps.append("Ensure two-qubit gates like CNOT or CZ use distinct control and target qubits.")
 
     if circuit is not None:
-        sections.append(f"**Your Active Circuit:** {_summarize_circuit(circuit)}")
+        summary_txt = _summarize_circuit(circuit)
+        sections.append(lc["circuit"].format(summary=summary_txt) if lc else f"**Your Active Circuit:** {summary_txt}")
         gate_set = {op.gate for op in circuit.operations}
         gate_notes: List[str] = []
 
@@ -295,49 +369,85 @@ def _build_offline_grounded_answer(
         count_str = ", ".join(
             f"`|{k}⟩`: {v}/{shots}" for k, v in sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:4]
         )
-        sections.append(
-            f"**Grounded Simulation Output (Qiskit Aer, {shots} shots):**\n"
-            f"- Ideal statevector probabilities (`q0_left`): {prob_str or 'none'}\n"
-            f"- Actual finite-shot measurement counts (`{counts_order}`): {count_str or 'none'}\n"
-            "Note: Ideal probabilities come from `|α|²`, while measurement counts fluctuate due to finite-shot sampling."
-        )
+        if lc:
+            sections.append(
+                "\n".join(
+                    [
+                        lc["sim_hdr"].format(shots=shots),
+                        lc["sim_probs"].format(probs=prob_str or "none"),
+                        lc["sim_counts"].format(order=counts_order, counts=count_str or "none"),
+                        lc["sim_note"],
+                    ]
+                )
+            )
+        else:
+            sections.append(
+                f"**Grounded Simulation Output (Qiskit Aer, {shots} shots):**\n"
+                f"- Ideal statevector probabilities (`q0_left`): {prob_str or 'none'}\n"
+                f"- Actual finite-shot measurement counts (`{counts_order}`): {count_str or 'none'}\n"
+                "Note: Ideal probabilities come from `|α|²`, while measurement counts fluctuate due to finite-shot sampling."
+            )
         bloch = simulation_result.get("bloch_vectors", [])
         entangled_qs = [b["qubit"] for b in bloch if b.get("entangled")]
         if entangled_qs:
             sections.append(
-                f"**Verified Entanglement (Partial Trace):** Qubit(s) `{entangled_qs}` have reduced Bloch vector radius `< 1.0`, "
-                "confirming genuine multi-qubit entanglement in the simulated state."
+                lc["entangled"].format(qs=entangled_qs)
+                if lc
+                else (
+                    f"**Verified Entanglement (Partial Trace):** Qubit(s) `{entangled_qs}` have reduced Bloch vector radius `< 1.0`, "
+                    "confirming genuine multi-qubit entanglement in the simulated state."
+                )
             )
-            steps.append("Observe the reduced Bloch vector radius shrinking inside the sphere for entangled qubits.")
+            steps.append(lc["step_ent"] if lc else "Observe the reduced Bloch vector radius shrinking inside the sphere for entangled qubits.")
         elif circuit and circuit.qubits >= 2:
             sections.append(
-                "**Separability Check (Partial Trace):** All qubits currently have reduced Bloch vector radius `≈ 1.0` (purity `1.0`). "
-                "Even if `H` or `CNOT` gates are present, the final simulated state is **separable (not entangled)**."
+                lc["separable"]
+                if lc
+                else (
+                    "**Separability Check (Partial Trace):** All qubits currently have reduced Bloch vector radius `≈ 1.0` (purity `1.0`). "
+                    "Even if `H` or `CNOT` gates are present, the final simulated state is **separable (not entangled)**."
+                )
             )
-        steps.append("Compare ideal statevector probabilities against finite-shot Aer counts.")
+        steps.append(lc["step_cmp"] if lc else "Compare ideal statevector probabilities against finite-shot Aer counts.")
     elif circuit is not None and not validation_error:
         sections.append(
-            "**Simulation Status:** This circuit has **not been executed yet** in the current request. "
-            "Click **Run Simulation** to execute it on Qiskit Aer before inspecting statevector amplitudes or entanglement."
+            lc["unrun"]
+            if lc
+            else (
+                "**Simulation Status:** This circuit has **not been executed yet** in the current request. "
+                "Click **Run Simulation** to execute it on Qiskit Aer before inspecting statevector amplitudes or entanglement."
+            )
         )
-        steps.append("Run the circuit on Qiskit Aer to verify probabilities and Bloch purity.")
+        steps.append(lc["step_run"] if lc else "Run the circuit on Qiskit Aer to verify probabilities and Bloch purity.")
 
     if not sections or any(
         k in q_lower for k in ["superposition", "entanglement", "interference", "bloch", "grover", "deutsch", "teleport", "qaoa", "vqe", "decoherence", "what is", "why", "how"]
     ):
         if "superposition" in q_lower:
             sections.append(
-                "**Concept — Superposition:** A pure qubit state is a unit vector `|ψ⟩ = α|0⟩ + β|1⟩` with `|α|² + |β|² = 1`. "
-                "Unlike a classical coin, complex **phase** between `α` and `β` enables interference before measurement."
+                lc["superposition"]
+                if lc
+                else (
+                    "**Concept — Superposition:** A pure qubit state is a unit vector `|ψ⟩ = α|0⟩ + β|1⟩` with `|α|² + |β|² = 1`. "
+                    "Unlike a classical coin, complex **phase** between `α` and `β` enables interference before measurement."
+                )
             )
         elif "entanglement" in q_lower:
             sections.append(
-                "**Concept — Entanglement:** A multi-qubit state is entangled when it cannot be factored into `|ψ_A⟩ ⊗ |ψ_B⟩`. "
-                "In the Bell state `(|00⟩ + |11⟩)/√2`, each single qubit has Bloch radius `0.0` (maximally mixed) yet joint measurements always agree."
+                lc["entanglement"]
+                if lc
+                else (
+                    "**Concept — Entanglement:** A multi-qubit state is entangled when it cannot be factored into `|ψ_A⟩ ⊗ |ψ_B⟩`. "
+                    "In the Bell state `(|00⟩ + |11⟩)/√2`, each single qubit has Bloch radius `0.0` (maximally mixed) yet joint measurements always agree."
+                )
             )
         elif "interference" in q_lower:
             sections.append(
-                "**Concept — Interference:** Quantum probability amplitudes add coherently. In-phase paths reinforce; opposite-phase paths cancel (e.g., `H·H|0⟩ = |0⟩`)."
+                lc["interference"]
+                if lc
+                else (
+                    "**Concept — Interference:** Quantum probability amplitudes add coherently. In-phase paths reinforce; opposite-phase paths cancel (e.g., `H·H|0⟩ = |0⟩`)."
+                )
             )
         elif "bloch" in q_lower:
             sections.append(
@@ -370,10 +480,14 @@ def _build_offline_grounded_answer(
             )
         elif not sections:
             sections.append(
-                f"**QT Mentor ({learner_level.title()} Level):** "
-                + (f"In lesson *{lesson_title}*, " if lesson_title else "")
-                + "try building a circuit in Circuit Lab (such as `H(0)` then `CNOT(0,1)`), run the Qiskit Aer simulation, "
-                "and ask me to explain the statevector amplitudes, Bloch purity, or measurement counts!"
+                lc["default"].format(level=learner_level.title())
+                if lc
+                else (
+                    f"**QT Mentor ({learner_level.title()} Level):** "
+                    + (f"In lesson *{lesson_title}*, " if lesson_title else "")
+                    + "try building a circuit in Circuit Lab (such as `H(0)` then `CNOT(0,1)`), run the Qiskit Aer simulation, "
+                    "and ask me to explain the statevector amplitudes, Bloch purity, or measurement counts!"
+                )
             )
 
     if learner_level == "advanced":

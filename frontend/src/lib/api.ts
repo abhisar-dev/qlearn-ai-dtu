@@ -235,7 +235,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ shots, seed }),
     }),
-  optimizeAlgorithm: (slug: string, body: { initial_gamma?: number; initial_beta?: number; initial_theta?: number; max_iter?: number } = {}) =>
+  optimizeAlgorithm: (
+    slug: string,
+    body: {
+      initial_gamma?: number;
+      initial_beta?: number;
+      initial_theta?: number;
+      max_iter?: number;
+      hamiltonian_mode?: "didactic" | "h2_sto3g";
+    } = {}
+  ) =>
     apiFetch<OptimizationResult>(`/api/v1/algorithms/${slug}/optimize`, {
       method: "POST",
       body: JSON.stringify(body),

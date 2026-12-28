@@ -32,6 +32,7 @@ export default function AlgorithmDetailPage() {
   const [stepIdx, setStepIdx] = useState(0);
   const [verifyRes, setVerifyRes] = useState<AlgorithmVerifyResult | null>(null);
   const [optRes, setOptRes] = useState<OptimizationResult | null>(null);
+  const [vqeMode, setVqeMode] = useState<"didactic" | "h2_sto3g">("h2_sto3g");
   const [running, setRunning] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
@@ -81,7 +82,10 @@ export default function AlgorithmDetailPage() {
     setOptimizing(true);
     setError(null);
     try {
-      const res = await api.optimizeAlgorithm(alg.slug, { max_iter: 40 });
+      const res = await api.optimizeAlgorithm(alg.slug, {
+        max_iter: alg.slug === "vqe" ? 60 : 40,
+        hamiltonian_mode: alg.slug === "vqe" ? vqeMode : undefined,
+      });
       setOptRes(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Optimization failed.");
@@ -215,13 +219,26 @@ export default function AlgorithmDetailPage() {
                 Runs real variational statevector evaluations inside SciPy COBYLA to optimize circuit angles from a non-optimal starting point.
               </p>
             </div>
-            <button
-              onClick={handleOptimize}
-              disabled={optimizing}
-              className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
-            >
-              {optimizing ? "Optimizing..." : "Run Live Optimization"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {alg.slug === "vqe" && (
+                <select
+                  value={vqeMode}
+                  onChange={(e) => setVqeMode(e.target.value as "didactic" | "h2_sto3g")}
+                  className="rounded-xl border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-cyan-200"
+                  aria-label="VQE Hamiltonian selection"
+                >
+                  <option value="h2_sto3g">Real H₂ (STO-3G, R=0.735 Å)</option>
+                  <option value="didactic">Didactic (Z₀Z₁ − X₀X₁)</option>
+                </select>
+              )}
+              <button
+                onClick={handleOptimize}
+                disabled={optimizing}
+                className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+              >
+                {optimizing ? "Optimizing..." : "Run Live Optimization"}
+              </button>
+            </div>
           </div>
           {optRes && (
             <div className="space-y-4">
@@ -238,7 +255,14 @@ export default function AlgorithmDetailPage() {
                 </div>
                 <div className="rounded-lg bg-[#080f24] p-3">
                   <div className="text-slate-400">Exact Optimum</div>
-                  <div className="mt-1 font-mono font-semibold text-white">{optRes.exact_optimum.toFixed(2)}</div>
+                  <div className="mt-1 font-mono font-semibold text-white">
+                    {optRes.exact_optimum.toFixed(4)}
+                    {optRes.total_molecular_energy_ha !== undefined && (
+                      <span className="block text-[10px] text-emerald-300">
+                        Total E: {optRes.total_molecular_energy_ha.toFixed(4)} Ha {optRes.chemical_accuracy_met ? "(chem. acc. ✓)" : ""}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="rounded-lg bg-[#080f24] p-3">
                   <div className="text-slate-400">Iterations / Converged</div>

@@ -58,7 +58,7 @@ docker compose up --build
 cd backend
 PYTHONPATH=. pytest -v
 ```
-Latest verified backend test coverage: **76 passed, 0 failed** (`71` core regression tests + `5` Hult Prize upgrade tests in `test_hult_upgrades.py`). Frontend production build: **17/17 static pages + 3 dynamic routes compiled cleanly** (Next.js 14.2.35 standalone). See [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md) and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+Latest verified tests: **80/80 backend pytest passed** (zero Alembic warnings; incl. PG DDL compile & real STO-3G H₂ VQE chemical accuracy) + **4/4 frontend `npm test` passed** (`node:test`) + **7/7 live browser E2E QA passed** (`0` console errors). Frontend build: **17/17 static pages + 3 dynamic routes**. See [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md) and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 ## 5–10 Minute Demo Walkthrough
 1. **Home (`/`):** Highlight SIH26140, Core Learning Loop, Sycamore/NQM context, 5 research papers, and 7 team members.

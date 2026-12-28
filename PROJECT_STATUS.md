@@ -4,8 +4,8 @@
 **Project:** QLearn AI — AI-Based Interactive Quantum Algorithm Learning Platform  
 **SIH Problem Statement:** SIH26140 (Smart Education · Software)  
 **Team:** The Backpropagators (Team ID: 154581)  
-**Active Baseline:** Upgraded from `qlearn-ai-release.zip` (`69dc586`) → v1.1 (`ea1e2e9`) → UI Polish (`5596898`) → **v1.2 Hult Prize Final Prototype**  
-**Current Milestone:** Milestone 8 — v1.2 Final Prototype Complete & Release Packaged  
+**Active Baseline:** `69dc586` → v1.1 (`ea1e2e9`) → UI Polish (`5596898`) → v1.2 (`0396b63`) → **v1.2.1 Hardened Final Prototype**  
+**Current Milestone:** Milestone 8 — v1.2.1 Limitations Resolved, Browser QA `7/7 PASS`, Release Packaged  
 
 ## Completed Milestones
 - **M0 — Environment Reconnaissance:** Found & inspected original 6-page PDF (`Copy of 12_The_Backpropagators.pdf`), preserved existing `qlearn-ai-release.zip` baseline in Git (`69dc586`), verified Python 3.14.6 venv (`qiskit==2.6.3`, `qiskit-aer==0.18.4`), portable Node.js `v22.24.0` (SHA256-verified), and portable MinGit `2.56.1.windows.2`.

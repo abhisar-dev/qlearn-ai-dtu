@@ -217,6 +217,7 @@ export interface AlgorithmVerifyResult {
 
 export interface OptimizationResult {
   algorithm: string;
+  hamiltonian_mode?: string;
   problem: string;
   hamiltonian: string;
   optimizer: string;
@@ -226,6 +227,9 @@ export interface OptimizationResult {
   initial_value: number;
   optimal_value: number;
   exact_optimum: number;
+  total_molecular_energy_ha?: number;
+  exact_total_energy_ha?: number;
+  chemical_accuracy_met?: boolean;
   ground_state_fidelity?: number;
   expectation_breakdown?: { zz: number; xx: number };
   iterations: number;

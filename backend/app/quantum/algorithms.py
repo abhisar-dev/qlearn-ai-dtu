@@ -599,7 +599,7 @@ def optimize_vqe_didactic(
     fidelity = compute_statevector_fidelity(opt_ir, target_sv)
     return {
         "algorithm": "vqe",
-        "problem": "Didactic 2-Qubit Hamiltonian Ground State (not full STO-3G H₂)",
+        "problem": "Didactic 2-Qubit Hamiltonian Ground State (switch to h2_sto3g for real STO-3G H₂)",
         "hamiltonian": "H = Z₀Z₁ − X₀X₁",
         "optimizer": "scipy.optimize.minimize (COBYLA)",
         "objective_name": "Energy Expectation Value ⟨H⟩ (minimize to −2.0)",
@@ -615,6 +615,120 @@ def optimize_vqe_didactic(
         },
         "iterations": len(history),
         "converged": bool(res.success or float(res.fun) < -1.98),
+        "history": history,
+        "optimized_circuit_ir": opt_ir.model_dump(),
+    }
+
+
+def optimize_vqe_h2_sto3g(
+    initial_theta: float = 0.2,
+    max_iter: int = 60,
+) -> Dict[str, Any]:
+    """Run VQE with SciPy COBYLA on the published 2-qubit parity-reduced H₂ (STO-3G, R=0.735 Å) Hamiltonian.
+
+    Coefficients from O'Malley et al., Phys. Rev. X 6, 031007 (2016), Eq. (1):
+    H_el = -1.0523732 II + 0.39793742 IZ - 0.39793742 ZI - 0.01128010 ZZ + 0.18093119 XX
+    Nuclear repulsion E_nuc = +0.719969 Ha -> E_total = E_el + E_nuc = -1.137306 Ha.
+    """
+    nuc_rep = 0.719969
+    h_op = SparsePauliOp.from_list(
+        [
+            ("II", -1.0523732),
+            ("IZ", 0.39793742),
+            ("ZI", -0.39793742),
+            ("ZZ", -0.01128010),
+            ("XX", 0.18093119),
+        ]
+    )
+    eigvals, eigvecs = np.linalg.eigh(h_op.to_matrix())
+    exact_el = float(np.real(eigvals[0]))
+    exact_vec_qiskit = eigvecs[:, 0]
+    # Convert exact ground eigenvector from Qiskit little-endian to canonical q0_left
+    exact_vec_q0_left = np.zeros(4, dtype=complex)
+    for idx_q in range(4):
+        idx_c = int(format(idx_q, "02b")[::-1], 2)
+        exact_vec_q0_left[idx_c] = exact_vec_qiskit[idx_q]
+
+    zz_op = SparsePauliOp.from_list([("ZZ", 1.0)])
+    xx_op = SparsePauliOp.from_list([("XX", 1.0)])
+    history: List[Dict[str, float]] = []
+
+    def _build_ir(theta: float) -> CircuitIR:
+        return CircuitIR(
+            schema_version=1,
+            qubits=2,
+            classical_bits=2,
+            operations=[
+                {"gate": "x", "controls": [], "targets": [1], "parameters": []},
+                {"gate": "ry", "controls": [], "targets": [0], "parameters": [round(float(theta), 6)]},
+                {"gate": "cx", "controls": [0], "targets": [1], "parameters": []},
+            ],
+            measurements=[
+                {"qubit": 0, "classical_bit": 0},
+                {"qubit": 1, "classical_bit": 1},
+            ],
+        )
+
+    def _energy(params: np.ndarray) -> float:
+        theta = float(params[0])
+        qc = QuantumCircuit(2)
+        qc.x(1)
+        qc.ry(theta, 0)
+        qc.cx(0, 1)
+        sv = Statevector.from_instruction(qc)
+        e = float(np.real(sv.expectation_value(h_op)))
+        history.append(
+            {
+                "iteration": len(history) + 1,
+                "theta": round(theta, 5),
+                "value": round(e, 6),
+            }
+        )
+        return e
+
+    with acquire_simulation_slot(timeout=2.0):
+        # Start near Hartree-Fock / bonding region (theta=-2.5 or provided initial_theta)
+        res = minimize(
+            _energy,
+            x0=np.array([initial_theta if abs(initial_theta - 0.2) > 1e-6 else -2.5], dtype=float),
+            method="COBYLA",
+            options={"maxiter": max(10, min(max_iter, 100)), "rhobeg": 0.45},
+        )
+        opt_theta = float(res.x[0])
+        qc_opt = QuantumCircuit(2)
+        qc_opt.x(1)
+        qc_opt.ry(opt_theta, 0)
+        qc_opt.cx(0, 1)
+        sv_opt = Statevector.from_instruction(qc_opt)
+        opt_e = float(np.real(sv_opt.expectation_value(h_op)))
+        opt_zz = float(np.real(sv_opt.expectation_value(zz_op)))
+        opt_xx = float(np.real(sv_opt.expectation_value(xx_op)))
+
+    opt_ir = _build_ir(opt_theta)
+    fidelity = compute_statevector_fidelity(opt_ir, exact_vec_q0_left.tolist())
+    chem_err_ha = abs(opt_e - exact_el)
+    return {
+        "algorithm": "vqe",
+        "hamiltonian_mode": "h2_sto3g",
+        "problem": "H₂ Molecule Ground State (STO-3G, R=0.735 Å, O'Malley et al. PRX 2016)",
+        "hamiltonian": "H_el = -1.05237·II + 0.39794·IZ - 0.39794·ZI - 0.01128·ZZ + 0.18093·XX (Ha)",
+        "optimizer": "scipy.optimize.minimize (COBYLA)",
+        "objective_name": "Electronic Energy ⟨H_el⟩ (Ha; +0.719969 Ha nuclear repulsion = total energy)",
+        "initial_parameters": {"theta": round(float(history[0]["theta"]) if history else initial_theta, 5)},
+        "optimal_parameters": {"theta": round(opt_theta, 5)},
+        "initial_value": history[0]["value"] if history else 0.0,
+        "optimal_value": round(opt_e, 6),
+        "exact_optimum": round(exact_el, 6),
+        "total_molecular_energy_ha": round(opt_e + nuc_rep, 6),
+        "exact_total_energy_ha": round(exact_el + nuc_rep, 6),
+        "chemical_accuracy_met": chem_err_ha < 0.0016,
+        "ground_state_fidelity": round(fidelity, 6),
+        "expectation_breakdown": {
+            "zz": round(opt_zz, 6),
+            "xx": round(opt_xx, 6),
+        },
+        "iterations": len(history),
+        "converged": bool(res.success or chem_err_ha < 0.005),
         "history": history,
         "optimized_circuit_ir": opt_ir.model_dump(),
     }

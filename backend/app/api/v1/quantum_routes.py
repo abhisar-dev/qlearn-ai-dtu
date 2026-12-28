@@ -21,6 +21,7 @@ from app.quantum.algorithms import (
     get_algorithm_by_slug,
     optimize_qaoa_maxcut,
     optimize_vqe_didactic,
+    optimize_vqe_h2_sto3g,
     verify_algorithm_checkpoint,
 )
 from app.quantum.circuit_ir import CircuitIR, SimulationRequest
@@ -354,6 +355,7 @@ class AlgorithmOptimizeRequest(BaseModel):
     initial_beta: float = Field(default=0.30, ge=-6.2832, le=6.2832)
     initial_theta: float = Field(default=0.20, ge=-6.2832, le=6.2832)
     max_iter: int = Field(default=40, ge=5, le=80)
+    hamiltonian_mode: str = Field(default="didactic", max_length=24)
 
 
 @router.get("/algorithms")
@@ -414,6 +416,12 @@ async def optimize_algorithm(slug: str, payload: AlgorithmOptimizeRequest):
                 max_iter=payload.max_iter,
             )
         if slug == "vqe":
+            if payload.hamiltonian_mode == "h2_sto3g":
+                return await run_in_threadpool(
+                    optimize_vqe_h2_sto3g,
+                    initial_theta=payload.initial_theta,
+                    max_iter=payload.max_iter,
+                )
             return await run_in_threadpool(
                 optimize_vqe_didactic,
                 initial_theta=payload.initial_theta,

@@ -246,13 +246,13 @@ function CircuitLabContent() {
     // Zero-internet fallback when browser is explicitly offline
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       if (irToRun.qubits <= OFFLINE_MAX_QUBITS) {
-        const offlineRes = runOfflineSimulation(irToRun, shots, 42);
+        const offlineRes = runOfflineSimulation(irToRun, shots, 42, true, noiseConfig);
         setSimId(undefined);
         setSimResult(offlineRes);
         setStaleCircuit(false);
-        setStepIdx(0);
+        setStepIdx(offlineRes.steps ? offlineRes.steps.length - 1 : 0);
         setOfflineFallbackNotice(
-          "You are offline. Executed locally using the Offline Browser Engine (<=4 qubits JS fallback — not Qiskit Aer). Noise Lab requires backend connectivity."
+          "You are offline. Executed locally with the Offline Browser Engine (≤4q JS, step snapshots & Monte Carlo Kraus noise — not Qiskit Aer)."
         );
       } else {
         setError(`Offline browser engine supports up to ${OFFLINE_MAX_QUBITS} qubits. Reduce qubits or reconnect for Qiskit Aer.`);
@@ -274,13 +274,13 @@ function CircuitLabContent() {
         (err.errorCode === "NETWORK_ERROR" || err.errorCode === "TIMEOUT") &&
         irToRun.qubits <= OFFLINE_MAX_QUBITS
       ) {
-        const offlineRes = runOfflineSimulation(irToRun, shots, 42);
+        const offlineRes = runOfflineSimulation(irToRun, shots, 42, true, noiseConfig);
         setSimId(undefined);
         setSimResult(offlineRes);
         setStaleCircuit(false);
-        setStepIdx(0);
+        setStepIdx(offlineRes.steps ? offlineRes.steps.length - 1 : 0);
         setOfflineFallbackNotice(
-          "Backend unreachable — fell back to the Offline Browser Engine (<=4 qubits JS — not Qiskit Aer)."
+          "Backend unreachable — executed locally with the Offline Browser Engine (≤4q JS, step snapshots & Monte Carlo Kraus noise — not Qiskit Aer)."
         );
       } else {
         setError(err instanceof Error ? err.message : "Simulation failed.");

@@ -22,4 +22,6 @@
 | T-18 | M8 | Reference-inspired UI polish (`quantum-labs-one.vercel.app`) + QA (`5596898`) | Orchestrator + `8b729a51` / `4154ad9c` | DONE |
 | T-19 | M8 | Implement 8 Hult Prize final prototype upgrades + migration `0003` + `offlineSim.ts` | Orchestrator | DONE |
 | T-20 | M8 | Write & pass `test_hult_upgrades.py` (5/5; 76/76 total) + `next build` (17/17 + 3) + live HTTP checks | Orchestrator | DONE |
-| T-21 | M8 | Update docs, commit v1.2 final prototype, build & verify `qlearn-ai-hult-final.zip` | Orchestrator | DONE |
+| T-21 | M8 | Update docs, commit v1.2 (`0396b63`), build `qlearn-ai-hult-final.zip` | Orchestrator | DONE |
+| T-22 | M8 | Resolve limitations: offline steps/Kraus noise, full-body vernacular QT, real H₂ STO-3G VQE, `npm test`, PG DDL tests, Alembic warning fix | Orchestrator | DONE |
+| T-23 | M8 | Live browser E2E QA v1.2.1 (`de7d053d`, 7/7 PASS, `final_step_26.png`), final commit & release ZIP | Orchestrator + `de7d053d` | DONE |

@@ -224,7 +224,9 @@ export default function SimulationResults({ result }: { result: SimulationResult
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-white">
-                Real-Hardware Noise Lab Comparison (Qiskit Aer NoiseModel)
+                {result.noise_simulation.model.includes("Offline Browser")
+                  ? "Noise Lab Comparison (Offline Monte Carlo Kraus — Not Qiskit Aer)"
+                  : "Real-Hardware Noise Lab Comparison (Qiskit Aer NoiseModel)"}
               </h3>
               <p className="text-xs text-slate-400">
                 1q depolarizing {(result.noise_simulation.parameters.depolarizing_1q * 100).toFixed(1)}% · 2q depolarizing {(result.noise_simulation.parameters.depolarizing_2q * 100).toFixed(1)}% · readout error {(result.noise_simulation.parameters.readout_error * 100).toFixed(1)}%

@@ -5,16 +5,14 @@
 
 | Suite / Command | Result | Details |
 |---|---|---|
-| `pytest -v` (`backend/`, initial v1.2 run) | 74 passed, 2 failed | 71/71 existing tests passed + 3/5 new passed; 2 test assertions fixed (`AerSimulator` zero-noise RNG stream tolerance + `TestClient` cookie jar clear) |
-| `pytest tests/test_hult_upgrades.py -v` (re-run) | **5 passed, 0 failed** (4.33s) | Aer Noise Lab, 3 QAOA impact cases + 404, 5 vernacular QT modes, Passport privacy & HMAC verify, Instructor RBAC + heatmap + CSV formula escaping + Impact metrics (combined: **76/76 passing**) |
-| `offlineSim.ts` Node 22 math check | **PASS** | Bell `|00⟩/|11⟩` (0.5/0.5, Bloch radius `0`, purity `0.5`), `H·S` (`+Y` pole `y=1`), `X(0)` (`|10⟩` `q0_left` order) |
-| Alembic Migration Cycle | **PASS** | `0001 → 0002 → 0003_add_public_passport_flag` applied cleanly on `qlearn_demo.db` & exercised in pytest fixture |
+| `pytest -v` (`backend/`, v1.2.1 full run) | **79 passed, 1 test-isolation fail → fixed** | 0 Alembic warnings; fixed `test_hult_upgrades.py` `q1` shared-DB miss-rate assertion (`50%` vs `100%`) |
+| `pytest tests/test_hult_upgrades.py -v` (re-run) | **5 passed, 0 failed** (4.73s) | Combined backend suite: **80/80 passing** (incl. PG DDL compile, real H₂ STO-3G VQE `<1.6 mHa`, full-body vernacular QT) |
+| `npm test` (`frontend/`, Node 22 `node:test`) | **4 passed, 0 failed** (259.8 ms) | All 12 gates, step snapshots, Bloch purity, `q0_left`, partial measurements, seeded reproducibility, `>4`q guard, Monte Carlo Kraus noise |
+| Alembic Migration Cycle | **PASS** | `0001 → 0002 → 0003_add_public_passport_flag` applied cleanly; zero deprecation warnings (`path_separator = os`) |
 | `npm run build` (`frontend/`) | **PASS** | **17/17 static pages + 3 dynamic routes** (Next.js 14.2.35 standalone, Home `3.15 kB`, 0 TS/lint errors) |
-| Live HTTP Smoke Check (`:3000` + `:8000`) | **PASS** | All 15 FE routes HTTP `200`; `health=ok`; QAOA `rural-vaccine-routing` `10.0465/11.0` (`ratio=0.9133`, `P(opt)=0.7403`, split `1010`); Noise Lab `fidelity=0.9169`, `tvd=0.083`; QT Hinglish `[Hinglish Mode]`; `/impact/metrics` `live_database`; `instructor@qlearn.ai` `200` analytics |
-| Live Browser E2E QA (v1.0 & v1.1 UI polish) | **PASS** | `19c62919` (`11/11 PASS`, `final_step_67.png`) + `4154ad9c` (`6/6 PASS`, `final_step_26.png`) |
-| Live Browser E2E QA (v1.2 Hult routes) | **NOT COMPLETED** | Subagent `d638774a` hit transient `TLS handshake timeout` calling model backend; mitigated by live HTTP + pytest |
-| Frontend Unit Tests (Jest/Vitest) | **NOT RUN** | No Jest/Vitest suite configured |
-| Live PostgreSQL 16 / Docker Build | **NOT RUN** | PostgreSQL & Docker daemons unavailable on host |
+| Live Browser E2E QA (v1.2.1 `de7d053d`) | **7/7 PASS** | `0` console errors; Home strip, VQE H₂ (`-1.8573 Ha`, `chem. acc. ✓`), QAOA (`10.05/11.0`, `91.3%`), Aer Noise Lab (`90.9%`/`9.1%`), Hindi QT body, Race `N=4096` (`50 vs 2048`, `1 vs 2049`), `/impact` DB telemetry, Passport verify (`✓ VERIFIED MATCH`), `/instructor` RBAC `403` lock (`final_step_26.png`) |
+| Earlier Browser QA (`19c62919`, `4154ad9c`) | **11/11 & 6/6 PASS** | Full core v1.0 journeys & v1.1 UI polish screenshots (`final_step_67.png`, `final_step_26.png`) |
+| Live PostgreSQL 16 / Docker / Redis | **NOT RUN** | Daemons not installed on host; ORM DDL verified via `postgresql.dialect()` |
 | Live External LLM API Call | **NOT RUN** | No `LLM_API_KEY` set; Gemini header & 500 fallback verified via `httpx` mocks |
 
 *Warnings Observed (non-blocking):* `starlette.testclient` deprecation notice about `httpx` vs `httpx2`, and Alembic `path_separator` config deprecation warning.
