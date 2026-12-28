@@ -112,12 +112,16 @@ export default function CinematicQuantumBackdrop() {
       return { s, p: new THREE.Vector3(x * s, y * s, targetZ) };
     }
 
-    // InstancedMesh Perspective-Aligned Voxel Assembly
+    // InstancedMesh Perspective-Aligned Voxel Assembly (subtle opacity so foreground UI stays razor-sharp)
     const nRow = 112;
     const nCol = 156;
     const sz = instanceSize;
     const geom = new THREE.BoxGeometry(sz, sz, sz).translate(0, 0, -0.5 * sz);
-    const mat = new THREE.MeshBasicMaterial();
+    const mat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    });
     const mesh = new THREE.InstancedMesh(geom, mat, nCol * nRow);
 
     const artCanvas = createQuantumSpaceCanvas(nCol, nRow);
@@ -208,7 +212,7 @@ export default function CinematicQuantumBackdrop() {
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden [&>canvas]:block [&>canvas]:h-full [&>canvas]:w-full"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-45 [&>canvas]:block [&>canvas]:h-full [&>canvas]:w-full"
     />
   );
 }
