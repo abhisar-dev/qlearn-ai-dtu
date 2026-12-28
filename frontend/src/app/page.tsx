@@ -6,6 +6,7 @@ import {
 } from "@/components/CinematicMotionPrimitives";
 import QuantumCryoCanvas from "@/components/QuantumCryoCanvas";
 import QuantumCircuitFlowDiagram from "@/components/QuantumCircuitFlowDiagram";
+import QuantumPolyhedraCards from "@/components/QuantumPolyhedraCards";
 import StudioLauncher from "@/components/StudioLauncher";
 
 const ALGORITHMS = [
@@ -98,6 +99,11 @@ export default function HomePage() {
             <QuantumCryoCanvas />
           </div>
         </section>
+      </CinematicSection>
+
+      {/* 3D Polyhedra Core Quantum Pillars (Tetrahedron · Octahedron · Icosahedron) */}
+      <CinematicSection delay={0.1}>
+        <QuantumPolyhedraCards />
       </CinematicSection>
 
       {/* Interactive Studio Launcher */}
