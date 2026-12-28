@@ -20,7 +20,13 @@ import type {
   UserProfile,
 } from "./types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const rawApiBase = process.env.NEXT_PUBLIC_API_URL;
+const API_BASE =
+  rawApiBase === "" || rawApiBase === "same-origin"
+    ? ""
+    : rawApiBase !== undefined
+    ? rawApiBase
+    : "http://localhost:8000";
 
 // Only non-sensitive display profile is cached client-side.
 // Authentication relies on the backend's HttpOnly SameSite=Lax session cookie (no JWT in localStorage).

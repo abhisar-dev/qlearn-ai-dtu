@@ -1,7 +1,12 @@
 /** @type {import('next').NextConfig} */
 const isProd = process.env.NODE_ENV === "production";
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-const connectSrc = isProd
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const sameOriginProxy = rawApiUrl === "" || rawApiUrl === "same-origin";
+const apiUrl = sameOriginProxy ? "" : rawApiUrl !== undefined ? rawApiUrl : "http://localhost:8000";
+const backendInternalUrl = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const connectSrc = sameOriginProxy
+  ? `'self'`
+  : isProd
   ? `'self' ${apiUrl}`
   : `'self' ${apiUrl} http://localhost:8000 http://127.0.0.1:8000`;
 const scriptSrc = isProd ? `'self' 'unsafe-inline'` : `'self' 'unsafe-inline' 'unsafe-eval'`;
@@ -9,6 +14,12 @@ const scriptSrc = isProd ? `'self' 'unsafe-inline'` : `'self' 'unsafe-inline' 'u
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${backendInternalUrl}/api/:path*` },
+      { source: "/health", destination: `${backendInternalUrl}/health` },
+    ];
+  },
   async headers() {
     const headers = [
       { key: "X-Content-Type-Options", value: "nosniff" },
