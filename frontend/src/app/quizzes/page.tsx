@@ -152,119 +152,212 @@ export default function QuizzesPage() {
     : 0;
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div className="space-y-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">
-            Assessment
+          <p className="font-mono text-[10.5px] font-medium uppercase tracking-wider text-accent">
+            Assessment Workbench
           </p>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Quizzes &amp; Circuit Challenges
           </h1>
-          <p className="text-sm text-ink-muted">
-            Backend-graded conceptual quizzes and phase-sensitive Qiskit Aer circuit challenges.
+          <p className="text-xs text-ink-muted sm:text-sm">
+            Backend-graded conceptual checks and phase-sensitive Qiskit Aer statevector challenges.
           </p>
         </div>
 
-        <div className="flex rounded-md border border-line bg-surface p-0.5 text-xs">
+        <div className="inline-flex rounded-md border border-line bg-surface p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setMode("quizzes")}
             className={`rounded px-3 py-1.5 font-medium transition ${
-              mode === "quizzes" ? "bg-accent-soft text-accent" : "text-ink-muted hover:text-ink"
+              mode === "quizzes"
+                ? "bg-subtle text-ink"
+                : "text-ink-muted hover:text-ink"
             }`}
           >
-            Quizzes ({quizzes.length})
+            Quizzes <span className="ml-1 font-mono text-[10px] text-ink-subtle">{quizzes.length}</span>
           </button>
           <button
             type="button"
             onClick={() => setMode("challenges")}
             className={`rounded px-3 py-1.5 font-medium transition ${
-              mode === "challenges" ? "bg-accent-soft text-accent" : "text-ink-muted hover:text-ink"
+              mode === "challenges"
+                ? "bg-subtle text-ink"
+                : "text-ink-muted hover:text-ink"
             }`}
           >
-            Circuit Challenges ({challenges.length})
+            Challenges <span className="ml-1 font-mono text-[10px] text-ink-subtle">{challenges.length}</span>
           </button>
         </div>
       </header>
 
       {error && (
-        <p className="rounded-md border border-err/25 bg-err-soft p-3 text-xs text-err">{error}</p>
+        <p className="rounded-md border border-err/30 bg-err-soft p-3 text-xs text-err" role="alert">
+          {error}
+        </p>
       )}
 
-      {/* Brilliant-inspired focused single-question quiz stage */}
+      {/* Linear split: compact topic list on left + focused question panel on right */}
       {mode === "quizzes" && (
-        <div className="space-y-6">
-          <div className="flex flex-wrap gap-2">
-            {quizzes.map((q) => (
-              <button
-                key={q.slug}
-                type="button"
-                onClick={() => {
-                  setSelectedQuiz(q);
-                  setQIndex(0);
-                  setAnswers({});
-                  setQuizResult(null);
-                  setError(null);
-                }}
-                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
-                  selectedQuiz?.slug === q.slug
-                    ? "border-accent bg-accent-soft text-accent"
-                    : "border-line bg-surface text-ink-muted hover:text-ink"
-                }`}
-              >
-                {q.title}
-              </button>
-            ))}
-          </div>
+        <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
+          <aside className="space-y-1">
+            <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-ink-subtle">
+              Topics
+            </p>
+            {quizzes.map((q, idx) => {
+              const active = selectedQuiz?.slug === q.slug;
+              return (
+                <button
+                  key={q.slug}
+                  type="button"
+                  onClick={() => {
+                    setSelectedQuiz(q);
+                    setQIndex(0);
+                    setAnswers({});
+                    setQuizResult(null);
+                    setError(null);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition ${
+                    active
+                      ? "border-line-strong bg-subtle font-medium text-ink"
+                      : "border-transparent text-ink-muted hover:bg-subtle/60 hover:text-ink"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="font-mono text-[10px] text-ink-subtle">
+                      Q{String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <span className="truncate">{q.title}</span>
+                  </span>
+                  {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />}
+                </button>
+              );
+            })}
+          </aside>
 
           {selectedQuiz && activeQuestion && (
-            <div className="mx-auto max-w-2xl space-y-6 rounded-md border border-line bg-surface p-6 sm:p-8">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between font-mono text-[11px] text-ink-subtle">
-                  <span>
-                    Question {qIndex + 1} of {selectedQuiz.questions.length}
-                  </span>
-                  <span>
-                    {answeredCount}/{selectedQuiz.questions.length} answered
-                  </span>
+            <div className="sci-panel flex flex-col justify-between overflow-hidden">
+              {/* Top progress bar & step indicators */}
+              <div className="space-y-3 border-b border-line bg-rail px-5 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className="rounded border border-accent/30 bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
+                      {selectedQuiz.title}
+                    </span>
+                    <span className="font-mono text-[11px] text-ink-subtle">
+                      {qIndex + 1} / {selectedQuiz.questions.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5" aria-label="Question steps">
+                    {selectedQuiz.questions.map((q, i) => {
+                      const done = answers[q.id] !== undefined;
+                      const current = i === qIndex;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => setQIndex(i)}
+                          aria-label={`Jump to question ${i + 1}`}
+                          className={`h-1.5 rounded-full transition-all ${
+                            current
+                              ? "w-6 bg-accent"
+                              : done
+                              ? "w-2.5 bg-ok"
+                              : "w-2.5 bg-line-strong hover:bg-ink-subtle"
+                          }`}
+                        />
+                      );
+                    })}
+                    <span className="ml-2 font-mono text-[11px] text-ink-subtle">
+                      {answeredCount} answered
+                    </span>
+                  </div>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+                <div className="h-1 w-full overflow-hidden rounded-full bg-subtle">
                   <div
-                    className="h-full bg-accent transition-all"
+                    className="h-full bg-accent transition-all duration-200"
                     style={{ width: `${((qIndex + 1) / selectedQuiz.questions.length) * 100}%` }}
                   />
                 </div>
               </div>
 
-              <h2 className="font-serif text-xl font-semibold leading-snug text-ink sm:text-2xl">
-                {activeQuestion.prompt}
-              </h2>
+              {/* Active Question Stage */}
+              <div className="space-y-5 p-6">
+                <h2 className="text-lg font-semibold leading-snug tracking-tight text-ink sm:text-xl">
+                  {activeQuestion.prompt}
+                </h2>
 
-              <div className="space-y-2">
-                {activeQuestion.options.map((opt, optIdx) => {
-                  const chosen = answers[activeQuestion.id] === optIdx;
-                  return (
-                    <button
-                      key={optIdx}
-                      type="button"
-                      onClick={() => setAnswers((prev) => ({ ...prev, [activeQuestion.id]: optIdx }))}
-                      className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left text-sm transition ${
-                        chosen
-                          ? "border-accent bg-accent-soft font-medium text-ink"
-                          : "border-line bg-canvas text-ink-muted hover:border-line-strong hover:text-ink"
-                      }`}
-                    >
-                      <span className="font-mono text-xs text-ink-subtle">
-                        {String.fromCharCode(65 + optIdx)}.
+                <div className="space-y-2">
+                  {activeQuestion.options.map((opt, optIdx) => {
+                    const chosen = answers[activeQuestion.id] === optIdx;
+                    return (
+                      <button
+                        key={optIdx}
+                        type="button"
+                        onClick={() => setAnswers((prev) => ({ ...prev, [activeQuestion.id]: optIdx }))}
+                        className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-xs leading-relaxed transition sm:text-sm ${
+                          chosen
+                            ? "border-accent bg-accent-soft text-ink"
+                            : "border-line bg-canvas text-ink-muted hover:border-line-strong hover:bg-subtle/60 hover:text-ink"
+                        }`}
+                      >
+                        <kbd
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded font-mono text-[11px] font-semibold ${
+                            chosen
+                              ? "bg-accent text-accent-fg"
+                              : "border border-line-strong bg-surface text-ink-subtle"
+                          }`}
+                        >
+                          {String.fromCharCode(65 + optIdx)}
+                        </kbd>
+                        <span className="flex-1">{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {quizResult && (
+                  <div className="space-y-2.5 border-t border-line pt-5">
+                    <div className="flex items-center justify-between">
+                      <p className="font-mono text-sm font-semibold text-ink">
+                        Score: {quizResult.score} / {quizResult.total_questions} ({quizResult.percentage}%)
+                      </p>
+                      <span
+                        className={`rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                          quizResult.percentage >= 70
+                            ? "border-ok/30 bg-ok-soft text-ok"
+                            : "border-warn/30 bg-warn-soft text-warn"
+                        }`}
+                      >
+                        {quizResult.percentage >= 70 ? "PASSED" : "REVIEW"}
                       </span>
-                      <span>{opt}</span>
-                    </button>
-                  );
-                })}
+                    </div>
+                    <div className="space-y-1.5">
+                      {quizResult.feedback.map((f) => (
+                        <p
+                          key={f.question_id}
+                          className={`flex items-start gap-2 rounded-md border p-2.5 text-xs leading-relaxed ${
+                            f.correct
+                              ? "border-ok/30 bg-ok-soft text-ok"
+                              : "border-err/30 bg-err-soft text-err"
+                          }`}
+                        >
+                          {f.correct ? (
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>{f.explanation}</span>
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              {/* Action Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-rail px-5 py-3">
                 <button
                   type="button"
                   disabled={qIndex === 0}
@@ -292,33 +385,6 @@ export default function QuizzesPage() {
                   </button>
                 )}
               </div>
-
-              {quizResult && (
-                <div className="space-y-3 border-t border-line pt-5">
-                  <p className="font-mono text-sm font-semibold text-ink">
-                    Score: {quizResult.score} / {quizResult.total_questions} ({quizResult.percentage}%)
-                  </p>
-                  <div className="space-y-2">
-                    {quizResult.feedback.map((f) => (
-                      <p
-                        key={f.question_id}
-                        className={`flex items-start gap-2 rounded-md border p-2.5 text-xs leading-relaxed ${
-                          f.correct
-                            ? "border-ok/30 bg-ok-soft text-ok"
-                            : "border-err/25 bg-err-soft text-err"
-                        }`}
-                      >
-                        {f.correct ? (
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        ) : (
-                          <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        )}
-                        <span>{f.explanation}</span>
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -326,7 +392,7 @@ export default function QuizzesPage() {
 
       {/* Hands-on circuit challenges */}
       {mode === "challenges" && (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {challenges.map((ch) => {
             const fb = challengeFeedback[ch.slug];
             const chErr = challengeErrors[ch.slug];
@@ -335,13 +401,15 @@ export default function QuizzesPage() {
             const meta = ALL_GATES.find((g) => g.gate === choice.gate) || ALL_GATES[0];
 
             return (
-              <div key={ch.slug} className="flex flex-col justify-between gap-4 rounded-md border border-line bg-surface p-5">
+              <div key={ch.slug} className="sci-panel flex flex-col justify-between gap-4 p-5">
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between font-mono text-[11px] text-ink-subtle">
-                    <span className="capitalize">{ch.difficulty}</span>
+                  <div className="flex items-center justify-between font-mono text-[10.5px] text-ink-subtle">
+                    <span className="rounded border border-line bg-subtle px-1.5 py-0.5 capitalize text-ink-muted">
+                      {ch.difficulty}
+                    </span>
                     <span>{ch.required_qubits} qubit(s)</span>
                   </div>
-                  <h3 className="font-serif text-lg font-semibold text-ink">{ch.title}</h3>
+                  <h3 className="text-base font-semibold text-ink">{ch.title}</h3>
                   <p className="text-xs leading-relaxed text-ink-muted">{ch.description}</p>
 
                   <button
@@ -355,7 +423,7 @@ export default function QuizzesPage() {
                     <p className="border-l-2 border-accent pl-3 text-xs text-ink-muted">{ch.hint}</p>
                   )}
 
-                  <div className="space-y-2 rounded border border-line bg-canvas p-3">
+                  <div className="space-y-2 rounded-md border border-line bg-canvas p-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <select
                         value={choice.gate}
@@ -478,7 +546,7 @@ export default function QuizzesPage() {
                                 [ch.slug]: (prev[ch.slug] || []).filter((_, idx) => idx !== i),
                               }))
                             }
-                            className="rounded border border-line bg-surface px-2 py-0.5 text-ink hover:border-err hover:text-err"
+                            className="rounded border border-line bg-subtle px-2 py-0.5 text-ink hover:border-err hover:text-err"
                           >
                             {op.gate.toUpperCase()}({[...op.controls, ...op.targets].join(",")}
                             {op.parameters.length > 0 ? `, θ=${op.parameters[0].toFixed(2)}` : ""}) ×
@@ -489,7 +557,7 @@ export default function QuizzesPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 border-t border-line pt-3">
                   <button
                     type="button"
                     onClick={() => handleVerifyChallenge(ch)}
@@ -499,7 +567,7 @@ export default function QuizzesPage() {
                     {verifyingSlug === ch.slug ? "Simulating…" : "Simulate & verify"}
                   </button>
                   {chErr && (
-                    <p className="rounded border border-err/25 bg-err-soft p-2 text-xs text-err">
+                    <p className="rounded border border-err/30 bg-err-soft p-2 text-xs text-err">
                       {chErr}
                     </p>
                   )}

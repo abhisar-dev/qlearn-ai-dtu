@@ -1,19 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { IBM_Plex_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/Navbar";
 import PwaRegister from "@/components/PwaRegister";
 
-const plexSans = IBM_Plex_Sans({
+const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-plex-sans",
-});
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-newsreader",
+  variable: "--font-inter",
 });
 
 const plexMono = IBM_Plex_Mono({
@@ -23,9 +17,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "QLearn AI — Interactive Quantum Computing Workbench",
+  title: "QLearn AI — Quantum Computing Workbench",
   description:
-    "Hardware-free quantum computing education and simulation platform powered by Qiskit Aer, canonical Circuit IR v1, interactive essays, and context-grounded QT mentoring.",
+    "Precision interactive quantum computing learning and Qiskit Aer simulation workbench with canonical Circuit IR v1, AST-safe Code Lab, and context-grounded QT mentoring.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -37,10 +31,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fafafa",
+  themeColor: "#08090a",
 };
 
-const themeInitScript = `try{if(localStorage.getItem('qlearn-theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}`;
+const themeInitScript = `try{var t=localStorage.getItem('qlearn-theme-v2');if(t==='light'){document.documentElement.classList.add('light');document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');}}catch(e){document.documentElement.classList.add('dark');}`;
 
 export default function RootLayout({
   children,
@@ -51,7 +45,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plexSans.variable} ${newsreader.variable} ${plexMono.variable}`}
+      className={`dark ${inter.variable} ${plexMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

@@ -1,41 +1,30 @@
-# QLearn AI — Scientific Editorial Design System
+# QLearn AI — Linear Precision Dark Design System
 
-## 1. Color Tokens (CSS Custom Properties → Tailwind Semantic Classes)
+> Updated after user selected **Direction A — Linear Precision Dark** (inspired by Linear, Vercel, Raycast, and Supabase).
 
-| Token | Light (Default) | Dark (Matte Toggle) | Tailwind Class | Usage |
+## 1. Color Tokens (Stepped Surface Ladder — Default Dark + Optional Light)
+
+| Token | Dark (Default) | Light (`.light` toggle) | Tailwind Class | Usage |
 |---|---|---|---|---|
-| `--bg` | `#FAFAFA` | `#0C0E12` | `bg-canvas` | Page background (flat, zero dots/blobs) |
-| `--surface` | `#FFFFFF` | `#13161C` | `bg-surface` | Panels, top bar, inputs, tables |
-| `--surface-subtle` | `#F3F4F6` | `#1A1E26` | `bg-subtle` | Muted panels, table headers, hover fills |
-| `--ink` | `#111827` | `#ECEEF2` | `text-ink` | Primary headings & body text |
-| `--ink-muted` | `#4B5563` | `#A1A9B8` | `text-ink-muted` | Secondary prose, descriptions |
-| `--ink-subtle` | `#6B7280` | `#7A8291` | `text-ink-subtle` | Metadata, axis ticks, captions |
-| `--line` | `#E5E7EB` | `#252A34` | `border-line` | Default 1px structural hairline |
-| `--line-strong` | `#D1D5DB` | `#343B48` | `border-line-strong` | Inputs, buttons, emphasized dividers |
-| `--accent` | `#2457C5` | `#5B8DEF` | `bg-accent` / `text-accent` | ONE disciplined scientific accent |
-| `--accent-hover` | `#1D46A0` | `#73A0F5` | `hover:bg-accent-hover` | Accent button hover |
-| `--accent-soft` | `#EFF4FF` | `#172238` | `bg-accent-soft` | Active nav, subtle highlights |
-| `--accent-fg` | `#FFFFFF` | `#0C0E12` | `text-accent-fg` | Text on solid accent buttons |
-| `--ok` / `--ok-soft` | `#16803C` / `#ECFDF3` | `#4ADE80` / `#10261A` | `text-ok` / `bg-ok-soft` | Verified / passed / pure states |
-| `--warn` / `--warn-soft` | `#B45309` / `#FFFBEB` | `#FBBF24` / `#291F0C` | `text-warn` / `bg-warn-soft` | Stale / offline / entangled notes |
-| `--err` / `--err-soft` | `#B42318` / `#FEF3F2` | `#F87171` / `#2B1414` | `text-err` / `bg-err-soft` | Errors / validation refusals |
-| `--code-bg` / `--code-fg` | `#111827` / `#E5E7EB` | `#090B0E` / `#E5E7EB` | `bg-code` / `text-code-fg` | Matte monospace code/DSL surfaces |
+| `--bg` | `#08090A` | `#F6F7F9` | `bg-canvas` | Main viewport canvas |
+| `--rail` | `#0C0D0F` | `#FFFFFF` | `bg-rail` | Left persistent sidebar & secondary headers |
+| `--surface` | `#0F1011` | `#FFFFFF` | `bg-surface` | Primary cards & panels |
+| `--surface-subtle` | `#151618` | `#EFF1F4` | `bg-subtle` | Active nav rows, inputs, hover fills |
+| `--surface-elevated` | `#1A1C1F` | `#FFFFFF` | `bg-elevated` | `⌘K` Command Palette & elevated menus |
+| `--ink` | `#F7F8F8` | `#111214` | `text-ink` | Primary headings & text |
+| `--ink-muted` | `#8A8F98` | `#555B66` | `text-ink-muted` | Secondary prose & metadata |
+| `--ink-subtle` | `#62666D` | `#747B87` | `text-ink-subtle` | Labels, placeholders, keycaps |
+| `--line` | `rgba(255,255,255,0.08)` | `rgba(17,18,20,0.09)` | `border-line` | Signature 1px translucent hairlines |
+| `--line-strong` | `rgba(255,255,255,0.16)` | `rgba(17,18,20,0.18)` | `border-line-strong` | Focus/active borders & inputs |
+| `--accent` | `#5E6AD2` | `#5E6AD2` | `bg-accent` / `text-accent` | Single disciplined Linear lavender-blue |
+| `--ok` / `--warn` / `--err` | `#4ADE80` / `#FBBF24` / `#F87171` | `#16803C` / `#B45309` / `#B42318` | `text-ok` / `text-warn` / `text-err` | Scientific & validation status only |
 
-## 2. Typography (Maximum 3 Font Families via `next/font/google`)
-- **Display / Editorial Headings:** `Newsreader` (`--font-newsreader`) — used for editorial `h1`/`h2` on Home, Learn, Algorithm articles, Skill Passport. Crisp sans headings inside dense utility toolbars (`Circuit Lab`, `Code Lab`).
-- **Body / UI:** `IBM Plex Sans` (`--font-plex-sans`, weights `400`, `500`, `600`, `700`) — `14px–16px` readable UI & `68ch` article measure (`line-height: 1.68`).
-- **Math / Code / Coordinates:** `IBM Plex Mono` (`--font-plex-mono`, weights `400`, `500`, `600`, `tabular-nums`) — Dirac notation (`|0⟩`, `|1⟩`, `|ψ⟩`, `⟨ψ|`, `α|0⟩ + β|1⟩`), Qiskit DSL, counts, statevectors, Bloch tuples.
+## 2. Typography (2 Families Only)
+- **UI, Headings & Prose:** `Inter` (`--font-inter`, weights `400/500/600/700`, `cv01`/`ss03` features, `-0.022em` to `-0.03em` heading tracking).
+- **Code, Dirac Notation & Metrics:** `IBM Plex Mono` (`--font-plex-mono`, `tabular-nums`).
 
-## 3. Shape, Elevation & Motion Rules
-- **Borders over shadows:** `1px solid var(--line)`; NO `box-shadow` glows, NO `backdrop-blur` glassmorphism, NO purple-cyan gradients.
-- **Border radius:** Restrained architectural radii (`rounded` `4px`, `rounded-md` `6px`, `rounded-lg` `8px`); pills reserved strictly for tiny semantic dots or step indicators.
-- **Motion:** Subtle `150ms` border/color transitions and `@media (prefers-reduced-motion: reduce)` compliance.
-
-## 4. Layout Grid & Breakpoints
-- Editorial routes (`/`, `/learn/[slug]`, `/mentor`, `/offline`, `/auth`, `/passport`): centered `max-w-6xl` (articles `max-w-[68ch]`).
-- Workspace routes (`/circuit-lab`, `/code-lab`): full-bleed viewport width (`max-w-none`, compact padding), collapsible tabbed panels below `lg` (`1024px`).
-- Responsive targets: `1440×900`, `1280×800`, `768×1024`, `390×844` — zero horizontal page overflow.
-
-## 5. Accessibility
-- Light mode contrast ratio ≥ `4.5:1` (`#111827` on `#FAFAFA` ≈ `17:1`, `#4B5563` on `#FFFFFF` ≈ `7.5:1`, `#2457C5` on `#FFFFFF` ≈ `6.6:1`).
-- Visible `2px` cobalt focus-visible ring on all interactive controls, semantic `<header>`, `<nav>`, `<main>`, `<footer>`, `aria-label` on inputs/buttons/dropdowns, `aria-current="page"` on active nav links.
+## 3. Navigation & Workspace Architecture
+- **Persistent Left Sidebar Rail (`228px`, collapsible to `56px`):** Grouped into `WORKSPACE`, `BUILD & SIMULATE`, `LEARN & ASSESS`, and `PLATFORM` with live `Qiskit Aer ready` indicator, Dark/Light toggle, and Auth block.
+- **Global `⌘K` / `Ctrl+K` Command Palette:** Arrow-key navigable fuzzy jump across all routes, 6 quantum algorithms, theme switching, and auth actions.
+- **Slim `48px` Sticky Breadcrumb Header:** Mobile drawer trigger, route breadcrumb, quick `Ask QT` and `Open Lab` actions.
+- **Full-Bleed Workbench Mode:** `/circuit-lab` and `/code-lab` sit flush beside the rail without wasteful outer margins.

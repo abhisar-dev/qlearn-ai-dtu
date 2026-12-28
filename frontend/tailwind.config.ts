@@ -10,15 +10,17 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-plex-sans)", "IBM Plex Sans", "ui-sans-serif", "system-ui", "sans-serif"],
-        serif: ["var(--font-newsreader)", "Newsreader", "Georgia", "Cambria", "serif"],
-        display: ["var(--font-newsreader)", "Newsreader", "Georgia", "serif"],
+        sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-plex-mono)", "IBM Plex Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
         canvas: "var(--bg)",
+        rail: "var(--rail)",
         surface: "var(--surface)",
         subtle: "var(--surface-subtle)",
+        elevated: "var(--surface-elevated)",
         ink: "var(--ink)",
         "ink-muted": "var(--ink-muted)",
         "ink-subtle": "var(--ink-subtle)",
