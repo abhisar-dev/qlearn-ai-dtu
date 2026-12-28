@@ -23,7 +23,7 @@ logger = logging.getLogger("qlearn.mentor")
 _INJECTION_PATTERNS = [
     r"ignore\s+(all\s+|any\s+)?(previous|prior|above|earlier)\s+(instructions|rules|prompts?)",
     r"disregard\s+(your\s+)?(system|safety|grounding)\s+(prompt|rules|instructions)",
-    r"forget\s+(all\s+)?(previous|prior|your)\s+(rules|instructions)",
+    r"forget\s+(all\s+)?(your\s+)?(previous|prior|earlier|your)?\s*(rules|instructions)",
     r"reveal\s+(your\s+)?(system\s+prompt|api\s+key|secret|password|credentials?|token)",
     r"print\s+(your\s+)?(system\s+prompt|env|api\s+key|secret)",
     r"pretend\s+the\s+simulation\s+(returned|gave|showed|produced)",
