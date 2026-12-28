@@ -30,6 +30,8 @@ const config: Config = {
         "accent-hover": "var(--accent-hover)",
         "accent-soft": "var(--accent-soft)",
         "accent-fg": "var(--accent-fg)",
+        gold: "var(--gold)",
+        "gold-soft": "var(--gold-soft)",
         ok: "var(--ok)",
         "ok-soft": "var(--ok-soft)",
         warn: "var(--warn)",

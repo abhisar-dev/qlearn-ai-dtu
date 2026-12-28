@@ -2,80 +2,84 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Linear Precision Dark — Default Surface Ladder */
+/* 3D Depth Quantum Lab — #0D1F2D to #1A1A3D Layered Base + #00BFFF / #8A2BE2 / #00FF7F Electric Accents */
 :root {
   color-scheme: dark;
-  --bg: #08090a;
-  --rail: #0c0d0f;
-  --surface: #0f1011;
-  --surface-subtle: #151618;
-  --surface-elevated: #1a1c1f;
-  --ink: #f7f8f8;
-  --ink-muted: #8a8f98;
-  --ink-subtle: #62666d;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --accent: #5e6ad2;
-  --accent-hover: #6e7ae2;
-  --accent-soft: rgba(94, 106, 210, 0.16);
-  --accent-fg: #ffffff;
-  --ok: #4ade80;
-  --ok-soft: rgba(74, 222, 128, 0.11);
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.11);
-  --err: #f87171;
-  --err-soft: rgba(248, 113, 113, 0.11);
-  --code-bg: #0a0b0d;
-  --code-fg: #e4e6eb;
-  --chart-grid: rgba(255, 255, 255, 0.08);
-  --chart-axis: #8a8f98;
-  --chart-bar-primary: #5e6ad2;
-  --chart-bar-secondary: #525760;
-  --chart-bar-warn: #fbbf24;
-  --bloch-stroke: rgba(247, 248, 248, 0.22);
-  --bloch-meridian: rgba(247, 248, 248, 0.09);
-  --bloch-equator: rgba(94, 106, 210, 0.62);
-  --bloch-vec: #7c87e6;
-  --bloch-fill-a: rgba(94, 106, 210, 0.12);
-  --bloch-fill-b: rgba(15, 16, 17, 0.65);
+  --bg: #0d1f2d;
+  --rail: #0b1826;
+  --surface: #122238;
+  --surface-subtle: #1a1a3d;
+  --surface-elevated: #22254d;
+  --ink: #f4f8ff;
+  --ink-muted: #b8d0e6;
+  --ink-subtle: #7c98b3;
+  --line: rgba(0, 191, 255, 0.16);
+  --line-strong: rgba(0, 191, 255, 0.36);
+  --accent: #00bfff;
+  --accent-hover: #38ceff;
+  --accent-soft: rgba(0, 191, 255, 0.15);
+  --accent-fg: #06131f;
+  --gold: #00ff7f;
+  --gold-soft: rgba(0, 255, 127, 0.14);
+  --ok: #00ff7f;
+  --ok-soft: rgba(0, 255, 127, 0.14);
+  --warn: #facc15;
+  --warn-soft: rgba(250, 204, 21, 0.14);
+  --err: #fb7185;
+  --err-soft: rgba(251, 113, 133, 0.14);
+  --code-bg: #08131d;
+  --code-fg: #e6f4ff;
+  --chart-grid: rgba(0, 191, 255, 0.11);
+  --chart-axis: #b8d0e6;
+  --chart-bar-primary: #00bfff;
+  --chart-bar-secondary: #8a2be2;
+  --chart-bar-warn: #00ff7f;
+  --bloch-stroke: rgba(0, 191, 255, 0.35);
+  --bloch-meridian: rgba(138, 43, 226, 0.28);
+  --bloch-equator: rgba(0, 191, 255, 0.65);
+  --bloch-vec: #00ff7f;
+  --bloch-fill-a: rgba(0, 191, 255, 0.14);
+  --bloch-fill-b: rgba(26, 26, 61, 0.78);
 }
 
 /* Optional crisp Light theme toggle */
 .light {
   color-scheme: light;
-  --bg: #f6f7f9;
+  --bg: #f4f7fb;
   --rail: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #eff1f4;
+  --surface-subtle: #e8f2fc;
   --surface-elevated: #ffffff;
-  --ink: #111214;
-  --ink-muted: #555b66;
-  --ink-subtle: #747b87;
-  --line: rgba(17, 18, 20, 0.09);
-  --line-strong: rgba(17, 18, 20, 0.18);
-  --accent: #5e6ad2;
-  --accent-hover: #4e5bc0;
-  --accent-soft: rgba(94, 106, 210, 0.12);
+  --ink: #0d1f2d;
+  --ink-muted: #334e68;
+  --ink-subtle: #627d98;
+  --line: rgba(13, 31, 45, 0.12);
+  --line-strong: rgba(0, 145, 213, 0.32);
+  --accent: #0091d5;
+  --accent-hover: #0077b3;
+  --accent-soft: rgba(0, 145, 213, 0.12);
   --accent-fg: #ffffff;
-  --ok: #16803c;
-  --ok-soft: #ecfdf3;
+  --gold: #8a2be2;
+  --gold-soft: rgba(138, 43, 226, 0.11);
+  --ok: #059669;
+  --ok-soft: #ecfdf5;
   --warn: #b45309;
   --warn-soft: #fffbeb;
-  --err: #b42318;
-  --err-soft: #fef3f2;
-  --code-bg: #111214;
-  --code-fg: #e5e7eb;
-  --chart-grid: rgba(17, 18, 20, 0.08);
-  --chart-axis: #62666d;
-  --chart-bar-primary: #5e6ad2;
-  --chart-bar-secondary: #8a8f98;
-  --chart-bar-warn: #d97706;
-  --bloch-stroke: rgba(17, 18, 20, 0.22);
-  --bloch-meridian: rgba(17, 18, 20, 0.09);
-  --bloch-equator: rgba(94, 106, 210, 0.55);
-  --bloch-vec: #5e6ad2;
-  --bloch-fill-a: rgba(94, 106, 210, 0.08);
-  --bloch-fill-b: rgba(239, 241, 244, 0.65);
+  --err: #e11d48;
+  --err-soft: #fff1f2;
+  --code-bg: #0d1f2d;
+  --code-fg: #f4f8ff;
+  --chart-grid: rgba(13, 31, 45, 0.09);
+  --chart-axis: #334e68;
+  --chart-bar-primary: #0091d5;
+  --chart-bar-secondary: #8a2be2;
+  --chart-bar-warn: #059669;
+  --bloch-stroke: rgba(13, 31, 45, 0.28);
+  --bloch-meridian: rgba(138, 43, 226, 0.18);
+  --bloch-equator: rgba(0, 145, 213, 0.58);
+  --bloch-vec: #8a2be2;
+  --bloch-fill-a: rgba(0, 145, 213, 0.1);
+  --bloch-fill-b: rgba(244, 247, 251, 0.72);
 }
 
 html {
@@ -109,11 +113,47 @@ pre,
   outline-offset: 2px;
 }
 
+/* Precision hardware background & matte surfaces */
+.cryo-grid-bg {
+  background-color: #0d1f2d;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(0, 191, 255, 0.14), transparent 38%),
+    radial-gradient(circle at 82% 20%, rgba(138, 43, 226, 0.18), transparent 40%),
+    radial-gradient(circle at 50% 90%, rgba(0, 255, 127, 0.07), transparent 42%),
+    linear-gradient(155deg, rgba(13, 31, 45, 0.94) 0%, rgba(26, 26, 61, 0.94) 100%),
+    linear-gradient(to right, rgba(0, 191, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 191, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+}
+
+.light .cryo-grid-bg {
+  background-color: #f4f7fb;
+  background-image:
+    linear-gradient(to right, rgba(13, 31, 45, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(13, 31, 45, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
 /* Linear stepped hairline surface primitives */
 .sci-panel {
-  background-color: var(--surface);
+  background: linear-gradient(160deg, rgba(13, 31, 45, 0.92) 0%, rgba(26, 26, 61, 0.85) 100%);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
+}
+
+.cryo-glass {
+  background: linear-gradient(150deg, rgba(13, 31, 45, 0.92) 0%, rgba(26, 26, 61, 0.9) 100%);
+  border: 1px solid rgba(0, 191, 255, 0.22);
+  box-shadow: 0 12px 36px -16px rgba(0, 191, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  border-radius: 0.625rem;
+}
+
+.light .cryo-glass {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  border-radius: 0.75rem;
 }
 
 .sci-panel-muted {

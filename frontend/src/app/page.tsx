@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import HeroBlochWidget from "@/components/HeroBlochWidget";
+import QuantumCryoCanvas from "@/components/QuantumCryoCanvas";
+import QuantumCircuitFlowDiagram from "@/components/QuantumCircuitFlowDiagram";
 import StudioLauncher from "@/components/StudioLauncher";
 
 const ALGORITHMS = [
@@ -24,25 +25,33 @@ const WORKFLOW = [
 export default function HomePage() {
   return (
     <div className="space-y-9">
-      {/* Crisp Developer Product Header */}
+      {/* Cryogenic Quantum Lab Header */}
       <section className="flex flex-col justify-between gap-6 border-b border-line pb-7 lg:flex-row lg:items-end">
         <div className="max-w-2xl space-y-3.5">
-          <div className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-            <span className="font-mono">Qiskit Aer 0.18.4 · Circuit IR v1</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-muted">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+              <span className="font-mono">Qiskit Aer 0.18.4 · Cryo-Sim Engine</span>
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-gold/30 bg-gold-soft px-2.5 py-1 font-mono text-[11px] font-medium text-gold">
+              Team Outliers · DTU
+            </div>
           </div>
-          <h1 className="text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-ink sm:text-[42px]">
-            Quantum learning, built like an engineering workspace.
+          <h1 className="text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-[#F4F8FF] sm:text-[42px]">
+            Quantum learning, built like a{" "}
+            <span className="bg-gradient-to-r from-[#00BFFF] via-[#8A2BE2] to-[#00FF7F] bg-clip-text text-transparent">
+              precision hardware lab.
+            </span>
           </h1>
           <p className="max-w-[58ch] text-sm leading-relaxed text-ink-muted">
-            Design circuits up to 8 qubits, inspect exact statevectors and hardware noise, run AST-validated Qiskit code, and debug misconceptions with QT — directly in your browser.
+            Visualize 3D Bloch statevectors, watch entanglement propagate gate-by-gate, run AST-validated Qiskit code, and debug misconceptions with QT — directly in your browser.
           </p>
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <Link href="/circuit-lab" className="sci-btn-primary px-4 py-2 text-xs">
-              Open Circuit Lab <ArrowRight className="h-3.5 w-3.5" />
+              Open 3D Circuit Lab <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <Link href="/quizzes" className="sci-btn-secondary px-4 py-2 text-xs">
-              Try Quizzes
+            <Link href="/animations" className="sci-btn-secondary px-4 py-2 text-xs">
+              Explore Motion Labs
             </Link>
             <span className="ml-1 hidden font-mono text-[11px] text-ink-subtle sm:inline">
               Press <kbd className="rounded border border-line bg-surface px-1 py-0.5 text-[10px]">⌘K</kbd> to jump anywhere
@@ -71,14 +80,19 @@ export default function HomePage() {
         </dl>
       </section>
 
-      {/* Primary Interactive Split: Studio Launcher + Live Bloch */}
+      {/* Primary Interactive Split: Motion Circuit Flow + Real-Time 3D WebGL Bloch Core */}
       <section className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <StudioLauncher />
+          <QuantumCircuitFlowDiagram />
         </div>
         <div className="lg:col-span-4">
-          <HeroBlochWidget />
+          <QuantumCryoCanvas />
         </div>
+      </section>
+
+      {/* Interactive Studio Launcher */}
+      <section>
+        <StudioLauncher />
       </section>
 
       {/* 6-Step Workflow Rail */}
