@@ -259,3 +259,146 @@ def test_K4_quantum_teleportation_fidelity():
     assert q2_bloch["purity"] == pytest.approx(1.0, abs=1e-4)
     # Measurement of q2: P(0) = 0.75 -> around 1536/2048
     assert 1450 <= res["counts"]["0"] <= 1620
+
+
+def test_L1_all_remaining_gates_and_bloch_y_sign():
+    """Verify Y, S, T, RX, RY, RZ, SWAP and Bloch Y-axis sign (+i -> +1, -i -> -1)."""
+    # SH|0> = |+i> -> Bloch (0, +1, 0)
+    r_pi = run_simulation(
+        CircuitIR(qubits=1, operations=[GateOperation(gate="h", targets=[0]), GateOperation(gate="s", targets=[0])]),
+        shots=256,
+        seed=1,
+    )
+    assert r_pi["bloch_vectors"][0]["x"] == pytest.approx(0.0, abs=1e-5)
+    assert r_pi["bloch_vectors"][0]["y"] == pytest.approx(1.0, abs=1e-5)
+    assert r_pi["bloch_vectors"][0]["z"] == pytest.approx(0.0, abs=1e-5)
+
+    # RX(pi/2)|0> = |-i> -> Bloch (0, -1, 0)
+    r_mi = run_simulation(
+        CircuitIR(qubits=1, operations=[GateOperation(gate="rx", targets=[0], parameters=[math.pi / 2])]),
+        shots=256,
+        seed=1,
+    )
+    assert r_mi["bloch_vectors"][0]["y"] == pytest.approx(-1.0, abs=1e-5)
+
+    # T|+> -> Bloch (1/sqrt(2), 1/sqrt(2), 0)
+    r_t = run_simulation(
+        CircuitIR(qubits=1, operations=[GateOperation(gate="h", targets=[0]), GateOperation(gate="t", targets=[0])]),
+        shots=256,
+        seed=1,
+    )
+    assert r_t["bloch_vectors"][0]["x"] == pytest.approx(math.sqrt(0.5), abs=1e-5)
+    assert r_t["bloch_vectors"][0]["y"] == pytest.approx(math.sqrt(0.5), abs=1e-5)
+
+    # Y|0> = i|1>, RZ(pi)|+> = |-> (flipped by H to |1>), SWAP(|10>) = |01>
+    r_y = run_simulation(CircuitIR(qubits=1, operations=[GateOperation(gate="y", targets=[0])]), shots=128, seed=1)
+    assert r_y["probabilities"]["1"] == pytest.approx(1.0, abs=1e-6)
+    r_rz = run_simulation(
+        CircuitIR(
+            qubits=1,
+            operations=[
+                GateOperation(gate="h", targets=[0]),
+                GateOperation(gate="rz", targets=[0], parameters=[math.pi]),
+                GateOperation(gate="h", targets=[0]),
+            ],
+        ),
+        shots=128,
+        seed=1,
+    )
+    assert r_rz["probabilities"]["1"] == pytest.approx(1.0, abs=1e-6)
+    r_sw = run_simulation(
+        CircuitIR(qubits=2, operations=[GateOperation(gate="x", targets=[0]), GateOperation(gate="swap", targets=[0, 1])]),
+        shots=128,
+        seed=1,
+    )
+    assert r_sw["probabilities"]["01"] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_L2_partial_entanglement_and_steps_contract():
+    """Verify partial entanglement (0 < |r| < 1) and incremental step snapshot consistency."""
+    ir = CircuitIR(
+        qubits=2,
+        operations=[
+            GateOperation(gate="ry", targets=[0], parameters=[math.pi / 3]),
+            GateOperation(gate="cx", controls=[0], targets=[1]),
+        ],
+    )
+    res_with = run_simulation(ir, shots=256, seed=7, include_steps=True)
+    b0 = res_with["bloch_vectors"][0]
+    assert b0["radius"] == pytest.approx(0.5, abs=1e-4)
+    assert b0["purity"] == pytest.approx(0.625, abs=1e-4)
+    assert b0["entangled"] is True
+    assert len(res_with["steps"]) == 3
+    assert res_with["steps"][-1]["probabilities"] == res_with["probabilities"]
+
+    res_without = run_simulation(ir, shots=128, seed=7, include_steps=False)
+    assert res_without["metadata"]["steps_omitted_reason"] is None
+
+
+def test_L3_noise_zero_short_circuit_readout_and_strict_types():
+    """Verify zero-noise exactness, readout error invariance on unmeasured c-bits, and StrictFloat/StrictBool."""
+    from app.quantum.circuit_ir import NoiseConfig
+
+    ir_partial = CircuitIR(
+        qubits=2,
+        classical_bits=2,
+        operations=[GateOperation(gate="x", targets=[0])],
+        measurements=[MeasurementOperation(qubit=0, classical_bit=0)],
+    )
+    r0 = run_simulation(
+        ir_partial,
+        shots=512,
+        seed=5,
+        noise_config={"enabled": True, "depolarizing_1q": 0.0, "depolarizing_2q": 0.0, "readout_error": 0.0},
+    )
+    assert r0["noise_simulation"]["distribution_fidelity"] == 1.0
+    assert r0["noise_simulation"]["total_variation_distance"] == 0.0
+
+    r_ro = run_simulation(
+        ir_partial,
+        shots=1024,
+        seed=5,
+        noise_config={"enabled": True, "depolarizing_1q": 0.0, "depolarizing_2q": 0.0, "readout_error": 0.2},
+    )
+    # Unmeasured classical bit c1 (index 1 in c0_left) must remain strictly '0'
+    assert all(k[1] == "0" for k in r_ro["noise_simulation"]["noisy_counts"].keys())
+
+    # Permuted full measurement: q1->c0, q0->c1 on |10> produces counts '01'
+    ir_perm = CircuitIR(
+        qubits=2,
+        classical_bits=2,
+        operations=[GateOperation(gate="x", targets=[0])],
+        measurements=[
+            MeasurementOperation(qubit=1, classical_bit=0),
+            MeasurementOperation(qubit=0, classical_bit=1),
+        ],
+    )
+    r_perm = run_simulation(ir_perm, shots=128, seed=1)
+    assert r_perm["probabilities"]["10"] == pytest.approx(1.0, abs=1e-6)
+    assert r_perm["counts"] == {"01": 128}
+
+    # No signed negative zero in statevector entries or Bloch vectors
+    for sv in r_perm["statevector"]:
+        assert not math.copysign(1.0, sv["real"]) < 0 if sv["real"] == 0 else True
+        assert not math.copysign(1.0, sv["imag"]) < 0 if sv["imag"] == 0 else True
+
+    # StrictFloat / StrictBool reject coerced booleans/strings
+    with pytest.raises(ValidationError):
+        GateOperation(gate="rx", targets=[0], parameters=[True])  # type: ignore[list-item]
+    with pytest.raises(ValidationError):
+        NoiseConfig(enabled=1)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        NoiseConfig(enabled=True, depolarizing_1q="0.02")  # type: ignore[arg-type]
+
+
+def test_L4_aer_depolarizing_rate_exact():
+    """Verify Aer depolarizing_error(p1=0.2, 1) flips Z|0> with theoretical prob p1/2 = 10%."""
+    ir = CircuitIR(qubits=1, operations=[GateOperation(gate="z", targets=[0])])
+    r = run_simulation(
+        ir,
+        shots=8192,
+        seed=42,
+        noise_config={"enabled": True, "depolarizing_1q": 0.2, "depolarizing_2q": 0.0, "readout_error": 0.0},
+    )
+    p1_meas = r["noise_simulation"]["noisy_counts"].get("1", 0) / 8192
+    assert 0.08 <= p1_meas <= 0.12

@@ -2,7 +2,7 @@
 
 import math
 from typing import List, Literal, Optional
-from pydantic import BaseModel, Field, StrictInt, model_validator
+from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt, model_validator
 
 from app.core.config import get_settings
 
@@ -19,7 +19,7 @@ class GateOperation(BaseModel):
     gate: GateName
     controls: List[StrictInt] = Field(default_factory=list, max_length=2)
     targets: List[StrictInt] = Field(default_factory=list, max_length=2)
-    parameters: List[float] = Field(default_factory=list, max_length=4)
+    parameters: List[StrictFloat] = Field(default_factory=list, max_length=4)
 
     @model_validator(mode="after")
     def validate_gate_shape(self) -> "GateOperation":
@@ -116,10 +116,10 @@ class CircuitIR(BaseModel):
 
 
 class NoiseConfig(BaseModel):
-    enabled: bool = False
-    depolarizing_1q: float = Field(default=0.02, ge=0.0, le=0.2)
-    depolarizing_2q: float = Field(default=0.05, ge=0.0, le=0.4)
-    readout_error: float = Field(default=0.02, ge=0.0, le=0.2)
+    enabled: StrictBool = False
+    depolarizing_1q: StrictFloat = Field(default=0.02, ge=0.0, le=0.2, allow_inf_nan=False)
+    depolarizing_2q: StrictFloat = Field(default=0.05, ge=0.0, le=0.4, allow_inf_nan=False)
+    readout_error: StrictFloat = Field(default=0.02, ge=0.0, le=0.2, allow_inf_nan=False)
 
 
 class SimulationRequest(BaseModel):

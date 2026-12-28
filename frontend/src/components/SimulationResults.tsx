@@ -43,15 +43,46 @@ export function BlochSphereMini({ vec }: { vec: BlochVector }) {
   );
 }
 
+function cleanNum(v: number, digits: number): string {
+  const rounded = Number(v.toFixed(digits));
+  return (rounded === 0 ? 0 : rounded).toFixed(digits);
+}
+
+function formatKetAmplitude(real: number, imag: number): { sign: "+" | "−"; coeff: string } {
+  const r = Math.abs(real) < 0.005 ? 0 : real;
+  const im = Math.abs(imag) < 0.005 ? 0 : imag;
+  if (im === 0) {
+    return { sign: r < 0 ? "−" : "+", coeff: Math.abs(r).toFixed(2) };
+  }
+  if (r === 0) {
+    return { sign: im < 0 ? "−" : "+", coeff: `${Math.abs(im).toFixed(2)}i` };
+  }
+  const innerSign = im < 0 ? " − " : " + ";
+  return { sign: "+", coeff: `(${r.toFixed(2)}${innerSign}${Math.abs(im).toFixed(2)}i)` };
+}
+
 export default function SimulationResults({ result }: { result: SimulationResult }) {
   const [showAllStates, setShowAllStates] = useState(false);
   const maxBars = showAllStates ? 256 : 16;
+  const safeShots = result.shots > 0 ? result.shots : 1;
+  const isOfflineEngine =
+    result.metadata.sdk === "offline_ts" ||
+    result.metadata.simulator_backend.toLowerCase().includes("offline browser");
+  const isNonDefaultMapping = Boolean(
+    result.partial_measurement ||
+      result.classical_bits !== result.qubits ||
+      (result.counts_bit_order &&
+        result.counts_bit_order !== "q0_left" &&
+        result.counts_bit_order !==
+          `c0_left (${Array.from({ length: result.qubits }, (_, i) => `c${i}=q${i}`).join(", ")})`)
+  );
+  const formatCountAxis = (bits: string) => (isNonDefaultMapping ? bits : `|${bits}⟩`);
 
   const fullCountData = Object.entries(result.counts)
     .map(([basis, count]) => ({
-      basis: `|${basis}⟩`,
+      basis: formatCountAxis(basis),
       counts: count,
-      shotPct: Number(((count / result.shots) * 100).toFixed(1)),
+      shotPct: Number(((count / safeShots) * 100).toFixed(1)),
     }))
     .sort((a, b) => b.counts - a.counts || a.basis.localeCompare(b.basis));
   const countData = fullCountData.slice(0, maxBars).sort((a, b) => a.basis.localeCompare(b.basis));
@@ -65,21 +96,25 @@ export default function SimulationResults({ result }: { result: SimulationResult
     .sort((a, b) => b.probability - a.probability || a.basis.localeCompare(b.basis));
   const probData = fullProbData.slice(0, maxBars).sort((a, b) => a.basis.localeCompare(b.basis));
 
-  const nonZeroStatevector = result.statevector
+  const allNonZeroStatevector = result.statevector
     .filter((s) => s.probability > 0.00001)
-    .slice(0, showAllStates ? 256 : 32);
+    .sort((a, b) => b.probability - a.probability || a.basis.localeCompare(b.basis));
+  const svTableCap = showAllStates ? 256 : 32;
+  const nonZeroStatevector = allNonZeroStatevector.slice(0, svTableCap).sort((a, b) => a.basis.localeCompare(b.basis));
 
-  // Build concise ket formula preview
-  const ketTerms = result.statevector
+  // Build concise, phase-accurate ket formula from dominant basis states
+  const significantTerms = result.statevector
     .filter((s) => s.magnitude > 0.01)
+    .sort((a, b) => b.probability - a.probability || a.basis.localeCompare(b.basis));
+  const ketTerms = significantTerms
     .slice(0, 6)
-    .map((s) => {
-      const sign = s.real < -0.001 && Math.abs(s.imag) < 0.01 ? "−" : "";
-      return `${sign}${s.magnitude.toFixed(2)}|${s.basis}⟩`;
+    .sort((a, b) => a.basis.localeCompare(b.basis))
+    .map((s, idx) => {
+      const { sign, coeff } = formatKetAmplitude(s.real, s.imag);
+      if (idx === 0) return `${sign === "−" ? "−" : ""}${coeff}|${s.basis}⟩`;
+      return ` ${sign} ${coeff}|${s.basis}⟩`;
     })
-    .join(" + ");
-
-  const isOfflineEngine = result.metadata.simulator_backend.toLowerCase().includes("offline browser");
+    .join("");
 
   // Build ideal vs noisy shot probability comparison data if Noise Lab was enabled
   const noiseCompareData = result.noise_simulation
@@ -137,15 +172,14 @@ export default function SimulationResults({ result }: { result: SimulationResult
           </span>
           <span className="font-mono text-sm font-semibold text-white">
             |ψ⟩ = {ketTerms}
-            {result.statevector.filter((s) => s.magnitude > 0.01).length > 6 ? " + …" : ""}
+            {significantTerms.length > 6 ? " + …" : ""}
           </span>
         </div>
       )}
 
-      {result.partial_measurement && (
+      {isNonDefaultMapping && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-          <strong>Subset Measurement Mapping:</strong> Statevector & ideal probabilities span all {result.qubits} qubits, while the measurement histogram shows only classical bits:{" "}
-          <span className="font-mono">{result.counts_bit_order || `c0…c${result.classical_bits - 1}`}</span>.
+          <strong>Custom Classical-Register Mapping:</strong> Statevector & ideal probabilities span all {result.qubits} qubits (<span className="font-mono">q0…q{result.qubits - 1}</span>), while measurement counts show classical bits (<span className="font-mono">{result.counts_bit_order || `c0…c${result.classical_bits - 1}`}</span>) — not ket qubit order.
         </div>
       )}
 
@@ -170,7 +204,9 @@ export default function SimulationResults({ result }: { result: SimulationResult
             Measurement Counts (Measured · {result.shots} shots)
           </h3>
           <p className="mb-3 text-xs text-slate-400">
-            Finite-shot stochastic Aer sampling ({result.counts_bit_order || "q0_left"}).
+            {isOfflineEngine
+              ? `Finite-shot offline JS sampling (${result.counts_bit_order || "q0_left"}).`
+              : `Finite-shot stochastic Aer sampling (${result.counts_bit_order || "q0_left"}).`}
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -233,6 +269,9 @@ export default function SimulationResults({ result }: { result: SimulationResult
               </h3>
               <p className="text-xs text-slate-400">
                 1q depolarizing {(result.noise_simulation.parameters.depolarizing_1q * 100).toFixed(1)}% · 2q depolarizing {(result.noise_simulation.parameters.depolarizing_2q * 100).toFixed(1)}% · readout error {(result.noise_simulation.parameters.readout_error * 100).toFixed(1)}%
+                {typeof result.noise_simulation.noisy_shots === "number" && result.noise_simulation.noisy_shots < result.shots
+                  ? ` · ${result.noise_simulation.noisy_shots} noisy trajectories (offline cap)`
+                  : ""}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
@@ -260,7 +299,13 @@ export default function SimulationResults({ result }: { result: SimulationResult
                   }}
                 />
                 <Bar name="Ideal Shot %" dataKey="idealPct" fill="#10b981" maxBarSize={42} radius={[4, 4, 0, 0]} />
-                <Bar name="Noisy Aer %" dataKey="noisyPct" fill="#f59e0b" maxBarSize={42} radius={[4, 4, 0, 0]} />
+                <Bar
+                  name={isOfflineEngine ? "Noisy Offline %" : "Noisy Aer %"}
+                  dataKey="noisyPct"
+                  fill="#f59e0b"
+                  maxBarSize={42}
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -282,9 +327,16 @@ export default function SimulationResults({ result }: { result: SimulationResult
       </div>
 
       <div className="quantum-card overflow-x-auto p-4">
-        <h3 className="mb-3 text-sm font-semibold text-white">
-          Pre-Measurement Statevector Amplitudes (Non-Zero Basis States)
-        </h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white">
+            Pre-Measurement Statevector Amplitudes (Non-Zero Basis States)
+          </h3>
+          {allNonZeroStatevector.length > nonZeroStatevector.length && (
+            <span className="text-[11px] text-slate-400">
+              Showing top {nonZeroStatevector.length} of {allNonZeroStatevector.length} non-zero states
+            </span>
+          )}
+        </div>
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-800 text-slate-400">
@@ -300,10 +352,10 @@ export default function SimulationResults({ result }: { result: SimulationResult
               <tr key={s.basis} className="text-slate-200">
                 <td className="py-2 pr-4 font-semibold text-sky-300">|{s.basis}⟩</td>
                 <td className="py-2 pr-4">
-                  {s.real.toFixed(4)} {s.imag >= 0 ? "+" : "-"} {Math.abs(s.imag).toFixed(4)}i
+                  {cleanNum(s.real, 4)} {s.imag >= -0.00005 ? "+" : "−"} {cleanNum(Math.abs(s.imag), 4)}i
                 </td>
-                <td className="py-2 pr-4">{s.magnitude.toFixed(4)}</td>
-                <td className="py-2 pr-4">{s.phase_rad.toFixed(3)}</td>
+                <td className="py-2 pr-4">{cleanNum(s.magnitude, 4)}</td>
+                <td className="py-2 pr-4">{cleanNum(s.phase_rad, 3)}</td>
                 <td className="py-2 text-indigo-300">{(s.probability * 100).toFixed(2)}%</td>
               </tr>
             ))}

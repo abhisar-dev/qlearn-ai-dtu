@@ -146,14 +146,14 @@ class CircuitCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     description: str = Field(default="", max_length=1000)
     circuit_ir: CircuitIR
-    tags: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list, max_length=10)
 
 
 class CircuitUpdateRequest(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=150)
     description: Optional[str] = Field(default=None, max_length=1000)
     circuit_ir: Optional[CircuitIR] = None
-    tags: Optional[List[str]] = None
+    tags: Optional[List[str]] = Field(default=None, max_length=10)
 
 
 def _circuit_dict(c: SavedCircuit) -> dict:
@@ -176,9 +176,12 @@ def save_circuit(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    clean_name = payload.name.strip()
+    if not clean_name:
+        raise HTTPException(status_code=422, detail="Circuit name cannot be blank.")
     item = SavedCircuit(
         user_id=current_user.id,
-        name=payload.name.strip(),
+        name=clean_name,
         description=payload.description.strip(),
         circuit_ir=payload.circuit_ir.model_dump(),
         qubits=payload.circuit_ir.qubits,
@@ -233,7 +236,10 @@ def update_circuit(
         raise HTTPException(status_code=403, detail="You do not have permission to modify this circuit.")
 
     if payload.name is not None:
-        item.name = payload.name.strip()
+        clean_name = payload.name.strip()
+        if not clean_name:
+            raise HTTPException(status_code=422, detail="Circuit name cannot be blank.")
+        item.name = clean_name
     if payload.description is not None:
         item.description = payload.description.strip()
     if payload.circuit_ir is not None:
@@ -504,7 +510,15 @@ async def mentor_chat(
         try:
             validated_ir = CircuitIR.model_validate(payload.circuit_ir)
         except Exception as exc:
-            validation_error = str(exc)
+            errs = getattr(exc, "errors", None)
+            if callable(errs):
+                parts = []
+                for e in errs()[:3]:
+                    loc = ".".join(str(p) for p in e.get("loc", [])) or "circuit_ir"
+                    parts.append(f"{loc}: {e.get('msg', 'invalid value')}")
+                validation_error = "; ".join(parts)
+            else:
+                validation_error = "Invalid Circuit IR payload."
 
     sim_result: Optional[Dict[str, Any]] = None
     if payload.simulation_id:

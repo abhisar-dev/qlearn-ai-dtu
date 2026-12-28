@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
 interface BlochSphere3DProps {
@@ -31,6 +31,7 @@ export default function BlochSphere3D({
   interactive = true,
   showReset = false,
 }: BlochSphere3DProps) {
+  const gradientId = useId();
   const [yaw, setYaw] = useState(DEFAULT_YAW);
   const [pitch, setPitch] = useState(DEFAULT_PITCH);
   const dragRef = useRef<{ active: boolean; lx: number; ly: number }>({ active: false, lx: 0, ly: 0 });
@@ -97,7 +98,7 @@ export default function BlochSphere3D({
     const dy = e.clientY - dragRef.current.ly;
     dragRef.current.lx = e.clientX;
     dragRef.current.ly = e.clientY;
-    setYaw((prev) => prev + dx * 0.012);
+    setYaw((prev) => prev - dx * 0.012);
     setPitch((prev) => Math.max(-1.25, Math.min(1.25, prev + dy * 0.012)));
   };
 
@@ -133,13 +134,13 @@ export default function BlochSphere3D({
           aria-label={label || "Interactive 3D Bloch sphere"}
         >
           <defs>
-            <radialGradient id={`sphere-${size}`} cx="38%" cy="32%" r="65%">
+            <radialGradient id={gradientId} cx="38%" cy="32%" r="65%">
               <stop offset="0%" stopColor="rgba(16,185,129,0.18)" />
               <stop offset="70%" stopColor="rgba(24,24,36,0.28)" />
               <stop offset="100%" stopColor="rgba(11,11,16,0.62)" />
             </radialGradient>
           </defs>
-          <circle cx={cx} cy={cy} r={r} fill={`url(#sphere-${size})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+          <circle cx={cx} cy={cy} r={r} fill={`url(#${gradientId})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
           <polyline points={meridianXZ} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" />
           <polyline points={meridianYZ} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" />
           <polyline points={equator} fill="none" stroke="rgba(16,185,129,0.45)" strokeWidth="1.1" strokeDasharray="3 2" />
@@ -181,7 +182,7 @@ export default function BlochSphere3D({
       )}
       {purity !== undefined && (
         <p className="mt-1 font-mono text-[10px] text-slate-400">
-          ({x.toFixed(2)}, {y.toFixed(2)}, {z.toFixed(2)}) · |r|={computedR.toFixed(2)} · P={purity.toFixed(2)}
+          ({(Math.abs(x) < 0.005 ? 0 : x).toFixed(2)}, {(Math.abs(y) < 0.005 ? 0 : y).toFixed(2)}, {(Math.abs(z) < 0.005 ? 0 : z).toFixed(2)}) · |r|={computedR.toFixed(2)} · P={purity.toFixed(2)}
         </p>
       )}
     </div>

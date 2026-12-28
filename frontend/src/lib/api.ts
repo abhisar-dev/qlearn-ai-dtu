@@ -25,7 +25,7 @@ const API_BASE =
   rawApiBase === "" || rawApiBase === "same-origin"
     ? ""
     : rawApiBase !== undefined
-    ? rawApiBase
+    ? rawApiBase.replace(/\/+$/, "")
     : "http://localhost:8000";
 
 // Only non-sensitive display profile is cached client-side.
@@ -71,7 +71,23 @@ export class ApiError extends Error {
 
 async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const callerSignal = options.signal;
+  let timedOut = false;
+  let callerAborted = false;
+  const onCallerAbort = () => {
+    callerAborted = true;
+    controller.abort();
+  };
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      throw new ApiError("Request cancelled.", 0, { errorCode: "USER_ABORTED" });
+    }
+    callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+  }
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string> | undefined),
@@ -87,11 +103,17 @@ async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = 
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
+      if (callerAborted && !timedOut) {
+        throw new ApiError("Request cancelled.", 0, { errorCode: "USER_ABORTED" });
+      }
       throw new ApiError("Request timed out. Please retry.", 408, { errorCode: "TIMEOUT" });
     }
     throw new ApiError("Unable to reach QLearn AI backend. Check your connection.", 0, { errorCode: "NETWORK_ERROR" });
   } finally {
     clearTimeout(timer);
+    if (callerSignal) {
+      callerSignal.removeEventListener("abort", onCallerAbort);
+    }
   }
 
   if (!res.ok) {
@@ -121,7 +143,19 @@ async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = 
     }
     throw new ApiError(msg, res.status, { errorCode, qtExplanation, line });
   }
-  return res.json() as Promise<T>;
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new ApiError("Backend returned an unexpected non-JSON response.", res.status || 502, {
+      errorCode: "INVALID_RESPONSE",
+    });
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ApiError("Backend returned malformed JSON.", res.status || 502, {
+      errorCode: "INVALID_RESPONSE",
+    });
+  }
 }
 
 export const api = {
@@ -175,12 +209,14 @@ export const api = {
     shots = 1024,
     seed?: number,
     include_steps = false,
-    noise_config?: NoiseConfig
+    noise_config?: NoiseConfig,
+    signal?: AbortSignal
   ) =>
     apiFetch<{ simulation_id: string; circuit: CircuitIR; result: SimulationResult }>(
       "/api/v1/simulations",
       {
         method: "POST",
+        signal,
         body: JSON.stringify({
           circuit,
           shots,

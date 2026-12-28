@@ -280,7 +280,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <Link
-                          href={`/circuit-lab?load=${encodeURIComponent(JSON.stringify(c.circuit_ir))}`}
+                          href={`/circuit-lab?circuit_id=${encodeURIComponent(c.id)}`}
                           className="rounded-lg bg-indigo-600/80 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
                         >
                           Open

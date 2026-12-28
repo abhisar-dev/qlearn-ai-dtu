@@ -84,6 +84,7 @@ export default function MentorDrawer({
   }, [defaultQuestion]);
 
   useEffect(() => {
+    let cancelled = false;
     const user = getStoredUser();
     if (user?.learner_level) {
       setLevel(user.learner_level);
@@ -92,31 +93,32 @@ export default function MentorDrawer({
       api
         .getMentorHistory(8)
         .then((res) => {
-          if (res.history.length > 0 && history.length === 0) {
-            const mapped = [...res.history].reverse().map((h) => ({
-              q: h.question,
-              res: {
-                answer: h.response,
-                learning_steps: [],
-                mode: h.mode,
-                mode_label:
-                  h.mode === "live_llm"
-                    ? "Saved Live AI Mentor Reply"
-                    : h.mode === "security_guardrail"
-                    ? "QT Safety & Grounding Guardrail"
-                    : "Saved Offline Grounded Reply",
-                grounded_on_simulation: false,
-                injection_blocked: h.mode === "security_guardrail",
-              },
-            }));
-            setHistory(mapped);
-          }
+          if (cancelled || res.history.length === 0) return;
+          const mapped = [...res.history].reverse().map((h) => ({
+            q: h.question,
+            res: {
+              answer: h.response,
+              learning_steps: [],
+              mode: h.mode,
+              mode_label:
+                h.mode === "live_llm"
+                  ? "Saved Live AI Mentor Reply"
+                  : h.mode === "security_guardrail"
+                  ? "QT Safety & Grounding Guardrail"
+                  : "Saved Offline Grounded Reply",
+              grounded_on_simulation: false,
+              injection_blocked: h.mode === "security_guardrail",
+            },
+          }));
+          setHistory((prev) => (prev.length === 0 ? mapped : prev));
         })
         .catch(() => {
           // silently ignore if guest/expired
         });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleAsk = async (e: React.FormEvent) => {
@@ -291,7 +293,7 @@ export default function MentorDrawer({
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask QT about your circuit or results..."
+          placeholder="Ask QT about your circuit..."
           className="flex-1 rounded-lg border border-slate-700 bg-[#080f24] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
         />
         <button

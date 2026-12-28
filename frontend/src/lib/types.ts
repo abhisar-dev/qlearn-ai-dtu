@@ -81,6 +81,7 @@ export interface NoiseSimulationResult {
   };
   noisy_counts: Record<string, number>;
   noisy_shot_probabilities: Record<string, number>;
+  noisy_shots?: number;
   distribution_fidelity: number;
   total_variation_distance: number;
 }

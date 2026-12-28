@@ -3,10 +3,20 @@ import test from "node:test";
 import { OFFLINE_MAX_QUBITS, runOfflineSimulation } from "../src/lib/offlineSim.ts";
 import type { CircuitIR, GateOperation } from "../src/lib/types.ts";
 
-const makeIR = (qubits: number, operations: GateOperation[], measurements: { qubit: number; classical_bit: number }[] = []): CircuitIR => ({
+const makeIR = (
+  qubits: number,
+  operations: GateOperation[],
+  measurements: { qubit: number; classical_bit: number }[] = [],
+  classicalBits?: number
+): CircuitIR => ({
   schema_version: 1,
   qubits,
-  classical_bits: measurements.length ? Math.max(...measurements.map((m) => m.classical_bit + 1)) : 0,
+  classical_bits:
+    classicalBits !== undefined
+      ? classicalBits
+      : measurements.length
+      ? Math.max(...measurements.map((m) => m.classical_bit + 1))
+      : 0,
   operations,
   measurements,
 });
@@ -151,11 +161,62 @@ test("shot bounds, seeded reproducibility, step cap (>32 ops), and qubit guards"
 test("offline Monte Carlo Kraus noise: zero noise exact, higher noise monotonically lowers fidelity", () => {
   const bell = makeIR(2, [g("h", [0]), g("cx", [1], [0])], [{ qubit: 0, classical_bit: 0 }, { qubit: 1, classical_bit: 1 }]);
   const z = runOfflineSimulation(bell, 1024, 42, false, { enabled: true, depolarizing_1q: 0, depolarizing_2q: 0, readout_error: 0 });
-  assert.ok((z.noise_simulation?.distribution_fidelity ?? 0) >= 0.99);
+  assert.equal(z.noise_simulation?.distribution_fidelity, 1);
+  assert.equal(z.noise_simulation?.total_variation_distance, 0);
+  assert.equal(z.noise_simulation?.noisy_shots, 1024);
 
   const low = runOfflineSimulation(bell, 1024, 42, false, { enabled: true, depolarizing_1q: 0.01, depolarizing_2q: 0.02, readout_error: 0.01 });
-  const high = runOfflineSimulation(bell, 1024, 42, false, { enabled: true, depolarizing_1q: 0.08, depolarizing_2q: 0.30, readout_error: 0.12 });
+  const high = runOfflineSimulation(bell, 4096, 42, false, { enabled: true, depolarizing_1q: 0.08, depolarizing_2q: 0.30, readout_error: 0.12 });
   assert.ok((low.noise_simulation?.distribution_fidelity ?? 0) > (high.noise_simulation?.distribution_fidelity ?? 1));
+  assert.equal(high.noise_simulation?.noisy_shots, 2048);
   assert.match(high.metadata.simulator_backend, /Not Qiskit Aer/);
   assert.ok(((high.noise_simulation?.noisy_counts["01"] ?? 0) + (high.noise_simulation?.noisy_counts["10"] ?? 0)) > 50);
+});
+
+test("offline parity: Aer-aligned depolarizing rate, unmeasured c-bit readout invariance, DAG depth, validation", () => {
+  // Aer depolarizing_error(0.2, 1) on Z|0> flips to |1> at ~10.0% (0.5 * p1), NOT 13.3%
+  const zIr = makeIR(1, [g("z", [0])]);
+  let flips = 0;
+  const trials = 10;
+  for (let s = 0; s < trials; s++) {
+    const r = runOfflineSimulation(zIr, 2048, 100 + s, false, {
+      enabled: true,
+      depolarizing_1q: 0.2,
+      depolarizing_2q: 0,
+      readout_error: 0,
+    });
+    flips += r.noise_simulation?.noisy_counts["1"] ?? 0;
+  }
+  const flipRate = flips / (trials * 2048);
+  assert.ok(flipRate >= 0.088 && flipRate <= 0.112, `Expected ~0.10, got ${flipRate}`);
+
+  // Readout error must NOT flip unmeasured classical bit c1
+  const partial = makeIR(2, [g("x", [0])], [{ qubit: 0, classical_bit: 0 }], 2);
+  const rPart = runOfflineSimulation(partial, 1024, 7, false, {
+    enabled: true,
+    depolarizing_1q: 0,
+    depolarizing_2q: 0,
+    readout_error: 0.2,
+  });
+  for (const key of Object.keys(rPart.noise_simulation?.noisy_counts ?? {})) {
+    assert.equal(key[1], "0", `Unmeasured c1 flipped in outcome ${key}`);
+  }
+  assert.match(rPart.counts_bit_order ?? "", /unmeasured c-bits stay 0/);
+
+  // Real DAG circuit depth: parallel H(0), H(1) has depth 1, not 2
+  const par = makeIR(2, [g("h", [0]), g("h", [1])]);
+  const rPar = runOfflineSimulation(par, 64, 1, false);
+  assert.equal(rPar.metadata.circuit_depth, 1);
+  assert.equal(rPar.metadata.steps_omitted_reason, null);
+
+  // Strict IR validation rejects malformed circuits instead of silently corrupting state
+  assert.throws(() => runOfflineSimulation(makeIR(2, [g("cx", [0], [0])])), /same qubit/);
+  assert.throws(() => runOfflineSimulation(makeIR(2, [g("swap", [0, 0])])), /2 distinct/);
+  assert.throws(() => runOfflineSimulation(makeIR(1, [g("h", [3])])), /out-of-range/);
+  assert.throws(() => runOfflineSimulation(makeIR(1, [g("rx", [0], [], [Number.NaN])])), /finite/);
+  assert.throws(() => runOfflineSimulation(makeIR(1, [g("rx", [0], [], [1e7])])), /1e6/);
+  assert.throws(
+    () => runOfflineSimulation(makeIR(2, [], [{ qubit: 0, classical_bit: 0 }, { qubit: 1, classical_bit: 0 }], 2)),
+    /Duplicate measurement/
+  );
 });

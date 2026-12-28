@@ -175,11 +175,11 @@ function computeBlochVectors(psi: C[], n: number, dim: number): BlochVector[] {
     const purity = r00 * r00 + r11 * r11 + 2 * (r01Re * r01Re + r01Im * r01Im);
     vectors.push({
       qubit: q,
-      x: Number(x.toFixed(6)),
-      y: Number(y.toFixed(6)),
-      z: Number(z.toFixed(6)),
-      radius: Number(radius.toFixed(6)),
-      purity: Number(purity.toFixed(6)),
+      x: cleanZero(Number(x.toFixed(6))),
+      y: cleanZero(Number(y.toFixed(6))),
+      z: cleanZero(Number(z.toFixed(6))),
+      radius: cleanZero(Number(radius.toFixed(6))),
+      purity: cleanZero(Number(purity.toFixed(6))),
       entangled: radius < 1 - 1e-6,
     });
   }
@@ -247,6 +247,111 @@ function formatOutcome(
   return idx.toString(2).padStart(n, "0").split("").reverse().join("");
 }
 
+const VALID_OFFLINE_GATES = new Set([
+  "h",
+  "x",
+  "y",
+  "z",
+  "s",
+  "t",
+  "rx",
+  "ry",
+  "rz",
+  "cx",
+  "cz",
+  "swap",
+]);
+const SINGLE_GATES = new Set(["h", "x", "y", "z", "s", "t"]);
+const ROTATION_GATES = new Set(["rx", "ry", "rz"]);
+const CONTROLLED_GATES = new Set(["cx", "cz"]);
+
+function cleanZero(v: number): number {
+  return v === 0 ? 0 : v;
+}
+
+function validateOfflineIR(ir: CircuitIR): void {
+  if (!ir || ir.schema_version !== 1) {
+    throw new Error("Invalid Circuit IR: expected schema_version 1.");
+  }
+  if (!Number.isInteger(ir.qubits) || ir.qubits < 1 || ir.qubits > OFFLINE_MAX_QUBITS) {
+    throw new Error(
+      `Offline browser fallback supports 1 to ${OFFLINE_MAX_QUBITS} qubits. Reconnect to use Qiskit Aer for up to 8 qubits.`
+    );
+  }
+  if (!Number.isInteger(ir.classical_bits) || ir.classical_bits < 0 || ir.classical_bits > 8) {
+    throw new Error("Invalid Circuit IR: classical_bits must be an integer between 0 and 8.");
+  }
+  if (!Array.isArray(ir.operations) || ir.operations.length > 128) {
+    throw new Error("Invalid Circuit IR: operations exceed maximum allowed count (128).");
+  }
+  for (let i = 0; i < ir.operations.length; i++) {
+    const op = ir.operations[i];
+    if (!op || !VALID_OFFLINE_GATES.has(op.gate)) {
+      throw new Error(`Invalid gate at operation #${i}.`);
+    }
+    const ctrls = op.controls ?? [];
+    const tgts = op.targets ?? [];
+    const params = op.parameters ?? [];
+    if (SINGLE_GATES.has(op.gate)) {
+      if (tgts.length !== 1 || ctrls.length !== 0 || params.length !== 0) {
+        throw new Error(`Gate '${op.gate}' at #${i} requires 1 target, 0 controls, 0 parameters.`);
+      }
+    } else if (ROTATION_GATES.has(op.gate)) {
+      if (tgts.length !== 1 || ctrls.length !== 0 || params.length !== 1) {
+        throw new Error(`Rotation gate '${op.gate}' at #${i} requires 1 target, 0 controls, 1 angle.`);
+      }
+      if (typeof params[0] !== "number" || !Number.isFinite(params[0]) || Math.abs(params[0]) > 1e6) {
+        throw new Error(`Rotation parameter for '${op.gate}' at #${i} must be finite and within [-1e6, 1e6].`);
+      }
+    } else if (CONTROLLED_GATES.has(op.gate)) {
+      if (ctrls.length !== 1 || tgts.length !== 1 || params.length !== 0) {
+        throw new Error(`Controlled gate '${op.gate}' at #${i} requires 1 control, 1 target, 0 parameters.`);
+      }
+      if (ctrls[0] === tgts[0]) {
+        throw new Error(`Controlled gate '${op.gate}' at #${i} cannot use the same qubit as control and target.`);
+      }
+    } else if (op.gate === "swap") {
+      if (tgts.length !== 2 || ctrls.length !== 0 || params.length !== 0 || tgts[0] === tgts[1]) {
+        throw new Error(`Gate 'swap' at #${i} requires 2 distinct targets.`);
+      }
+    }
+    for (const q of [...ctrls, ...tgts]) {
+      if (!Number.isInteger(q) || q < 0 || q >= ir.qubits) {
+        throw new Error(`Operation #${i} ('${op.gate}') references out-of-range qubit ${q}.`);
+      }
+    }
+  }
+  const seenC = new Set<number>();
+  const seenQ = new Set<number>();
+  for (const m of ir.measurements ?? []) {
+    if (!Number.isInteger(m.qubit) || m.qubit < 0 || m.qubit >= ir.qubits) {
+      throw new Error(`Measurement references out-of-range qubit ${m.qubit}.`);
+    }
+    if (ir.classical_bits === 0 || !Number.isInteger(m.classical_bit) || m.classical_bit < 0 || m.classical_bit >= ir.classical_bits) {
+      throw new Error(`Measurement references invalid classical bit ${m.classical_bit} (classical_bits=${ir.classical_bits}).`);
+    }
+    if (seenC.has(m.classical_bit) || seenQ.has(m.qubit)) {
+      throw new Error("Duplicate measurement mapping is not supported in v1 terminal measurement model.");
+    }
+    seenC.add(m.classical_bit);
+    seenQ.add(m.qubit);
+  }
+}
+
+function computeCircuitDepth(qubits: number, ops: GateOperation[]): number {
+  if (ops.length === 0) return 0;
+  const layerEnd = Array<number>(qubits).fill(0);
+  for (const op of ops) {
+    const touched = [...op.controls, ...op.targets];
+    const start = Math.max(...touched.map((q) => layerEnd[q] ?? 0));
+    const end = start + 1;
+    for (const q of touched) {
+      layerEnd[q] = end;
+    }
+  }
+  return Math.max(...layerEnd);
+}
+
 export const OFFLINE_MAX_QUBITS = 4;
 
 export function runOfflineSimulation(
@@ -256,11 +361,7 @@ export function runOfflineSimulation(
   includeSteps = false,
   noiseConfig?: NoiseConfig
 ): SimulationResult {
-  if (ir.qubits < 1 || ir.qubits > OFFLINE_MAX_QUBITS) {
-    throw new Error(
-      `Offline browser fallback supports 1 to ${OFFLINE_MAX_QUBITS} qubits. Reconnect to use Qiskit Aer for up to 8 qubits.`
-    );
-  }
+  validateOfflineIR(ir);
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
   const n = ir.qubits;
   const dim = 1 << n;
@@ -330,11 +431,11 @@ export function runOfflineSimulation(
     entries.push({
       basis: canonicalBits,
       qiskit_basis: qiskitBits,
-      real: Number(a.re.toFixed(8)),
-      imag: Number(a.im.toFixed(8)),
-      magnitude: Number(mag.toFixed(8)),
-      phase_rad: mag > 1e-10 ? Number(Math.atan2(a.im, a.re).toFixed(6)) : 0,
-      probability: Number(prob.toFixed(8)),
+      real: cleanZero(Number(a.re.toFixed(8))),
+      imag: cleanZero(Number(a.im.toFixed(8))),
+      magnitude: cleanZero(Number(mag.toFixed(8))),
+      phase_rad: mag > 1e-10 ? cleanZero(Number(Math.atan2(a.im, a.re).toFixed(6))) : 0,
+      probability: cleanZero(Number(prob.toFixed(8))),
     });
   }
 
@@ -358,7 +459,7 @@ export function runOfflineSimulation(
     let hi = dim - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (cumulative[mid] < r) lo = mid + 1;
+      if (cumulative[mid] <= r) lo = mid + 1;
       else hi = mid;
     }
     const key = formatOutcome(lo, n, hasExplicit, ir.classical_bits, sortedMeas);
@@ -380,79 +481,106 @@ export function runOfflineSimulation(
     const p1 = Math.max(0, Math.min(0.2, noiseConfig.depolarizing_1q));
     const p2 = Math.max(0, Math.min(0.4, noiseConfig.depolarizing_2q));
     const pr = Math.max(0, Math.min(0.2, noiseConfig.readout_error));
-    const nRng = mulberry32((baseSeed ^ 0x9e3779b9) >>> 0);
-    const noisyShots = Math.min(safeShots, 2048);
-    const noisyCountsMap: Record<string, number> = {};
 
-    for (let s = 0; s < noisyShots; s++) {
-      const traj: C[] = Array.from({ length: dim }, () => ({ re: 0, im: 0 }));
-      traj[0] = { re: 1, im: 0 };
-      for (const op of ir.operations) {
-        applyOp(traj, dim, op);
-        const is2q = op.gate === "cx" || op.gate === "cz" || op.gate === "swap";
-        if (is2q && p2 > 0 && nRng() < p2) {
-          // Sample uniformly among the 15 non-identity 2-qubit Pauli errors (exact depolarizing channel)
-          const qA = op.controls.length ? op.controls[0] : op.targets[0];
-          const qB = op.controls.length ? op.targets[0] : op.targets[1];
-          const errIdx = 1 + Math.floor(nRng() * 15);
-          const pA = (errIdx >> 2) as 0 | 1 | 2 | 3;
-          const pB = (errIdx & 3) as 0 | 1 | 2 | 3;
-          if (pA !== 0) applySingleU(traj, dim, qA, pauliMatrix(pA));
-          if (pB !== 0) applySingleU(traj, dim, qB, pauliMatrix(pB));
-        } else if (!is2q && p1 > 0 && nRng() < p1) {
-          const pErr = (1 + Math.floor(nRng() * 3)) as 1 | 2 | 3;
-          applySingleU(traj, dim, op.targets[0], pauliMatrix(pErr));
-        }
-      }
-      // Sample projective outcome from trajectory
-      let acc = 0;
-      const targetR = nRng();
-      let chosen = dim - 1;
-      for (let i = 0; i < dim; i++) {
-        acc += traj[i].re * traj[i].re + traj[i].im * traj[i].im;
-        if (acc >= targetR) {
-          chosen = i;
-          break;
-        }
-      }
-      let outBits = formatOutcome(chosen, n, hasExplicit, ir.classical_bits, sortedMeas);
-      if (pr > 0) {
-        outBits = outBits
-          .split("")
-          .map((ch) => (nRng() < pr ? (ch === "0" ? "1" : "0") : ch))
-          .join("");
-      }
-      noisyCountsMap[outBits] = (noisyCountsMap[outBits] ?? 0) + 1;
-    }
+    if (p1 === 0 && p2 === 0 && pr === 0) {
+      noiseResult = {
+        enabled: true,
+        model: "Offline Browser Monte Carlo Kraus Noise (Depolarizing + Readout — Not Qiskit Aer)",
+        parameters: {
+          depolarizing_1q: 0,
+          depolarizing_2q: 0,
+          readout_error: 0,
+        },
+        noisy_counts: { ...counts },
+        noisy_shot_probabilities: { ...shotProbs },
+        noisy_shots: safeShots,
+        distribution_fidelity: 1,
+        total_variation_distance: 0,
+      };
+    } else {
+      // Match Qiskit Aer's depolarizing_error(p, n) = (1-p)*rho + p*I/2^n parameterization:
+      // non-identity Pauli probabilities are 0.75*p1 (1q) and (15/16)*p2 (2q).
+      const p1Eff = 0.75 * p1;
+      const p2Eff = (15 / 16) * p2;
+      const measuredCbits = hasExplicit
+        ? new Set(sortedMeas.map((m) => m.classical_bit))
+        : new Set(Array.from({ length: n }, (_, i) => i));
 
-    const noisyCounts: Record<string, number> = {};
-    const noisyProbs: Record<string, number> = {};
-    for (const k of Object.keys(noisyCountsMap).sort()) {
-      noisyCounts[k] = noisyCountsMap[k];
-      noisyProbs[k] = Number((noisyCountsMap[k] / noisyShots).toFixed(6));
+      const nRng = mulberry32((baseSeed ^ 0x9e3779b9) >>> 0);
+      const noisyShots = Math.min(safeShots, 2048);
+      const noisyCountsMap: Record<string, number> = {};
+
+      for (let s = 0; s < noisyShots; s++) {
+        const traj: C[] = Array.from({ length: dim }, () => ({ re: 0, im: 0 }));
+        traj[0] = { re: 1, im: 0 };
+        for (const op of ir.operations) {
+          applyOp(traj, dim, op);
+          const is2q = op.gate === "cx" || op.gate === "cz" || op.gate === "swap";
+          if (is2q && p2Eff > 0 && nRng() < p2Eff) {
+            // Sample uniformly among the 15 non-identity 2-qubit Pauli errors (Aer-aligned depolarizing)
+            const qA = op.controls.length ? op.controls[0] : op.targets[0];
+            const qB = op.controls.length ? op.targets[0] : op.targets[1];
+            const errIdx = 1 + Math.floor(nRng() * 15);
+            const pA = (errIdx >> 2) as 0 | 1 | 2 | 3;
+            const pB = (errIdx & 3) as 0 | 1 | 2 | 3;
+            if (pA !== 0) applySingleU(traj, dim, qA, pauliMatrix(pA));
+            if (pB !== 0) applySingleU(traj, dim, qB, pauliMatrix(pB));
+          } else if (!is2q && p1Eff > 0 && nRng() < p1Eff) {
+            const pErr = (1 + Math.floor(nRng() * 3)) as 1 | 2 | 3;
+            applySingleU(traj, dim, op.targets[0], pauliMatrix(pErr));
+          }
+        }
+        // Sample projective outcome from trajectory
+        let acc = 0;
+        const targetR = nRng();
+        let chosen = dim - 1;
+        for (let i = 0; i < dim; i++) {
+          acc += traj[i].re * traj[i].re + traj[i].im * traj[i].im;
+          if (acc >= targetR && traj[i].re * traj[i].re + traj[i].im * traj[i].im > 0) {
+            chosen = i;
+            break;
+          }
+        }
+        let outBits = formatOutcome(chosen, n, hasExplicit, ir.classical_bits, sortedMeas);
+        if (pr > 0) {
+          outBits = outBits
+            .split("")
+            .map((ch, idx) => (measuredCbits.has(idx) && nRng() < pr ? (ch === "0" ? "1" : "0") : ch))
+            .join("");
+        }
+        noisyCountsMap[outBits] = (noisyCountsMap[outBits] ?? 0) + 1;
+      }
+
+      const noisyCounts: Record<string, number> = {};
+      const noisyProbs: Record<string, number> = {};
+      for (const k of Object.keys(noisyCountsMap).sort()) {
+        noisyCounts[k] = noisyCountsMap[k];
+        noisyProbs[k] = Number((noisyCountsMap[k] / noisyShots).toFixed(6));
+      }
+      const allKeys = new Set([...Object.keys(shotProbs), ...Object.keys(noisyProbs)]);
+      let bc = 0;
+      let l1 = 0;
+      allKeys.forEach((k) => {
+        const pi = shotProbs[k] ?? 0;
+        const pn = noisyProbs[k] ?? 0;
+        bc += Math.sqrt(Math.max(0, pi) * Math.max(0, pn));
+        l1 += Math.abs(pi - pn);
+      });
+      noiseResult = {
+        enabled: true,
+        model: "Offline Browser Monte Carlo Kraus Noise (Depolarizing + Readout — Not Qiskit Aer)",
+        parameters: {
+          depolarizing_1q: Number(p1.toFixed(4)),
+          depolarizing_2q: Number(p2.toFixed(4)),
+          readout_error: Number(pr.toFixed(4)),
+        },
+        noisy_counts: noisyCounts,
+        noisy_shot_probabilities: noisyProbs,
+        noisy_shots: noisyShots,
+        distribution_fidelity: Number(Math.min(1, bc * bc).toFixed(4)),
+        total_variation_distance: Number((0.5 * l1).toFixed(4)),
+      };
     }
-    const allKeys = new Set([...Object.keys(shotProbs), ...Object.keys(noisyProbs)]);
-    let bc = 0;
-    let l1 = 0;
-    allKeys.forEach((k) => {
-      const pi = shotProbs[k] ?? 0;
-      const pn = noisyProbs[k] ?? 0;
-      bc += Math.sqrt(Math.max(0, pi) * Math.max(0, pn));
-      l1 += Math.abs(pi - pn);
-    });
-    noiseResult = {
-      enabled: true,
-      model: "Offline Browser Monte Carlo Kraus Noise (Depolarizing + Readout — Not Qiskit Aer)",
-      parameters: {
-        depolarizing_1q: Number(p1.toFixed(4)),
-        depolarizing_2q: Number(p2.toFixed(4)),
-        readout_error: Number(pr.toFixed(4)),
-      },
-      noisy_counts: noisyCounts,
-      noisy_shot_probabilities: noisyProbs,
-      distribution_fidelity: Number(Math.min(1, bc * bc).toFixed(4)),
-      total_variation_distance: Number((0.5 * l1).toFixed(4)),
-    };
   }
 
   const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
@@ -460,7 +588,7 @@ export function runOfflineSimulation(
   return {
     bit_order: "q0_left",
     counts_bit_order: hasExplicit
-      ? `c0_left (${sortedMeas.map((m) => `c${m.classical_bit}=q${m.qubit}`).join(", ")})`
+      ? `c0_left (${sortedMeas.map((m) => `c${m.classical_bit}=q${m.qubit}`).join(", ")}${sortedMeas.length < ir.classical_bits ? "; unmeasured c-bits stay 0" : ""})`
       : "q0_left",
     qiskit_bit_order: "little_endian_q0_right",
     measured_qubits: hasExplicit ? sortedMeas.map((m) => m.qubit) : Array.from({ length: n }, (_, i) => i),
@@ -489,9 +617,10 @@ export function runOfflineSimulation(
         : "Offline Browser Engine (≤4q TS — Not Qiskit Aer)",
       runtime_ms: Number(elapsed.toFixed(2)),
       gate_count: ir.operations.length,
-      circuit_depth: ir.operations.length,
+      circuit_depth: computeCircuitDepth(n, ir.operations),
       steps_included: captureSteps,
-      steps_omitted_reason: captureSteps ? null : "Step snapshots are capped at 32 operations offline.",
+      steps_omitted_reason:
+        includeSteps && !captureSteps ? "Step snapshots are capped at 32 operations offline." : null,
     },
   };
 }

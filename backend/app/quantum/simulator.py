@@ -31,7 +31,17 @@ _SIM_LOCK = threading.Lock()
 _ACTIVE_JOBS = 0
 _SIM_SEMAPHORE: Optional[threading.BoundedSemaphore] = None
 _SIM_SEMAPHORE_CAP: int = 0
-_AER_SIMULATOR = AerSimulator(method="statevector")
+_AER_SIMULATOR = AerSimulator(
+    method="statevector",
+    max_parallel_threads=1,
+    max_parallel_experiments=1,
+    max_parallel_shots=1,
+    max_memory_mb=512,
+)
+
+
+def _clean_zero(val: float) -> float:
+    return 0.0 if val == 0.0 else val
 
 
 class SimulatorBusyError(RuntimeError):
@@ -140,11 +150,11 @@ def _compute_bloch_vectors(sv: Statevector, num_qubits: int) -> List[Dict[str, A
         vectors.append(
             {
                 "qubit": q,
-                "x": round(x, 6),
-                "y": round(y, 6),
-                "z": round(z, 6),
-                "radius": round(radius, 6),
-                "purity": round(purity, 6),
+                "x": _clean_zero(round(x, 6)),
+                "y": _clean_zero(round(y, 6)),
+                "z": _clean_zero(round(z, 6)),
+                "radius": _clean_zero(round(radius, 6)),
+                "purity": _clean_zero(round(purity, 6)),
                 "entangled": radius < (1.0 - 1e-6),
             }
         )
@@ -207,8 +217,9 @@ def _compute_step_snapshots(ir: CircuitIR) -> List[Dict[str, Any]]:
     )
 
     for idx, op in enumerate(ir.operations, start=1):
-        _apply_gate_op(qc, op)
-        sv = Statevector.from_instruction(qc)
+        step_qc = QuantumCircuit(n)
+        _apply_gate_op(step_qc, op)
+        sv = sv.evolve(step_qc)
         probs = _statevector_probabilities(sv, n)
         bloch = _compute_bloch_vectors(sv, n)
         if op.controls:
@@ -290,11 +301,11 @@ def run_simulation(
                 {
                     "basis": canonical_bits,
                     "qiskit_basis": qiskit_bits,
-                    "real": round(float(np.real(amp)), 8),
-                    "imag": round(float(np.imag(amp)), 8),
-                    "magnitude": round(mag, 8),
-                    "phase_rad": round(phase, 6),
-                    "probability": round(prob, 8),
+                    "real": _clean_zero(round(float(np.real(amp)), 8)),
+                    "imag": _clean_zero(round(float(np.imag(amp)), 8)),
+                    "magnitude": _clean_zero(round(mag, 8)),
+                    "phase_rad": _clean_zero(round(phase, 6)),
+                    "probability": _clean_zero(round(prob, 8)),
                 }
             )
 
@@ -344,51 +355,72 @@ def run_simulation(
         if noise_config and noise_config.get("enabled"):
             from qiskit_aer.noise import NoiseModel, ReadoutError, depolarizing_error
 
-            p1 = float(noise_config.get("depolarizing_1q", 0.02))
-            p2 = float(noise_config.get("depolarizing_2q", 0.05))
-            pr = float(noise_config.get("readout_error", 0.02))
-            nm = NoiseModel()
-            if p1 > 0:
-                nm.add_all_qubit_quantum_error(
-                    depolarizing_error(p1, 1), ["h", "x", "y", "z", "s", "t", "rx", "ry", "rz"]
+            p1 = max(0.0, min(0.2, float(noise_config.get("depolarizing_1q", 0.02))))
+            p2 = max(0.0, min(0.4, float(noise_config.get("depolarizing_2q", 0.05))))
+            pr = max(0.0, min(0.2, float(noise_config.get("readout_error", 0.02))))
+            if p1 == 0.0 and p2 == 0.0 and pr == 0.0:
+                noise_result = {
+                    "enabled": True,
+                    "model": "Qiskit Aer NoiseModel (Depolarizing + Symmetric Readout Error)",
+                    "parameters": {
+                        "depolarizing_1q": 0.0,
+                        "depolarizing_2q": 0.0,
+                        "readout_error": 0.0,
+                    },
+                    "noisy_counts": dict(canonical_counts),
+                    "noisy_shot_probabilities": dict(shot_probabilities),
+                    "distribution_fidelity": 1.0,
+                    "total_variation_distance": 0.0,
+                }
+            else:
+                nm = NoiseModel()
+                if p1 > 0:
+                    nm.add_all_qubit_quantum_error(
+                        depolarizing_error(p1, 1), ["h", "x", "y", "z", "s", "t", "rx", "ry", "rz"]
+                    )
+                if p2 > 0:
+                    nm.add_all_qubit_quantum_error(
+                        depolarizing_error(p2, 2), ["cx", "cz", "swap"]
+                    )
+                if pr > 0:
+                    nm.add_all_qubit_readout_error(
+                        ReadoutError([[1.0 - pr, pr], [pr, 1.0 - pr]])
+                    )
+                noisy_sim = AerSimulator(
+                    noise_model=nm,
+                    max_parallel_threads=1,
+                    max_parallel_experiments=1,
+                    max_parallel_shots=1,
+                    max_memory_mb=512,
                 )
-            if p2 > 0:
-                nm.add_all_qubit_quantum_error(
-                    depolarizing_error(p2, 2), ["cx", "cz", "swap"]
-                )
-            if pr > 0:
-                nm.add_all_qubit_readout_error(
-                    ReadoutError([[1.0 - pr, pr], [pr, 1.0 - pr]])
-                )
-            noisy_sim = AerSimulator(noise_model=nm)
-            noisy_job = noisy_sim.run(meas_qc, **run_kwargs)
-            noisy_raw = {str(k): int(v) for k, v in noisy_job.result().get_counts().items()}
-            noisy_counts: Dict[str, int] = {}
-            for bits, count in noisy_raw.items():
-                noisy_counts[_reverse_bitstring(bits.replace(" ", ""))] = count
-            noisy_counts = dict(sorted(noisy_counts.items()))
-            noisy_probs = {b: round(c / shots, 6) for b, c in noisy_counts.items()}
+                noisy_job = noisy_sim.run(meas_qc, **run_kwargs)
+                noisy_raw = {str(k): int(v) for k, v in noisy_job.result().get_counts().items()}
+                noisy_counts: Dict[str, int] = {}
+                for bits, count in noisy_raw.items():
+                    noisy_counts[_reverse_bitstring(bits.replace(" ", ""))] = count
+                noisy_counts = dict(sorted(noisy_counts.items()))
+                noisy_probs = {b: round(c / shots, 6) for b, c in noisy_counts.items()}
 
-            # Bhattacharyya classical fidelity between ideal shot freqs & noisy shot freqs
-            all_keys = set(shot_probabilities.keys()) | set(noisy_probs.keys())
-            bhattacharyya = sum(
-                float(np.sqrt(max(0.0, shot_probabilities.get(k, 0.0)) * max(0.0, noisy_probs.get(k, 0.0))))
-                for k in all_keys
-            )
-            tvd = 0.5 * sum(abs(shot_probabilities.get(k, 0.0) - noisy_probs.get(k, 0.0)) for k in all_keys)
-            noise_result = {
-                "enabled": True,
-                "model": "Qiskit Aer NoiseModel (Depolarizing + Symmetric Readout Error)",
-                "parameters": {
-                    "depolarizing_1q": round(p1, 4),
-                    "depolarizing_2q": round(p2, 4),
-                    "readout_error": round(pr, 4),
-                },
-                "noisy_counts": noisy_counts,
-                "noisy_shot_probabilities": noisy_probs,
-                "distribution_fidelity": round(min(1.0, bhattacharyya * bhattacharyya), 4),
-                "total_variation_distance": round(tvd, 4),
-            }
+                # Bhattacharyya classical fidelity (BC^2) between ideal shot freqs & noisy shot freqs
+                all_keys = set(shot_probabilities.keys()) | set(noisy_probs.keys())
+                bhattacharyya = sum(
+                    float(np.sqrt(max(0.0, shot_probabilities.get(k, 0.0)) * max(0.0, noisy_probs.get(k, 0.0))))
+                    for k in all_keys
+                )
+                tvd = 0.5 * sum(abs(shot_probabilities.get(k, 0.0) - noisy_probs.get(k, 0.0)) for k in all_keys)
+                noise_result = {
+                    "enabled": True,
+                    "model": "Qiskit Aer NoiseModel (Depolarizing + Symmetric Readout Error)",
+                    "parameters": {
+                        "depolarizing_1q": round(p1, 4),
+                        "depolarizing_2q": round(p2, 4),
+                        "readout_error": round(pr, 4),
+                    },
+                    "noisy_counts": noisy_counts,
+                    "noisy_shot_probabilities": noisy_probs,
+                    "distribution_fidelity": round(min(1.0, bhattacharyya * bhattacharyya), 4),
+                    "total_variation_distance": round(tvd, 4),
+                }
 
         # 5. Optional gate-by-gate snapshots
         steps_included = False
