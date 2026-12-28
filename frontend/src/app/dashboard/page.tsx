@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, Cpu, Pencil, Sparkles, Trash2, Trophy } from "lucide-react";
+import { Award, BookOpen, Cpu, ExternalLink, Pencil, Sparkles, Trash2, Trophy } from "lucide-react";
 import { api, ApiError, getStoredUser, saveAuth } from "@/lib/api";
 import type { SavedCircuit } from "@/lib/types";
 
@@ -72,6 +72,18 @@ export default function DashboardPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update learner level.");
+    }
+  };
+
+  const handleTogglePassport = async (enabled: boolean) => {
+    try {
+      const res = await api.updateMe({ public_passport_enabled: enabled });
+      saveAuth(undefined, res.user);
+      if (progress) {
+        setProgress({ ...progress, user: res.user });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update Skill Passport sharing setting.");
     }
   };
 
@@ -158,6 +170,36 @@ export default function DashboardPage() {
             <p className="mt-1 text-[11px] text-slate-400">Verified on Qiskit Aer</p>
           </div>
         </div>
+      )}
+
+      {progress && (
+        <section className="quantum-card flex flex-wrap items-center justify-between gap-4 border-cyan-500/30 p-5">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+              <Award className="h-4 w-4 text-cyan-400" />
+              Verified Quantum Proof-of-Work Skill Passport
+            </h2>
+            <p className="text-xs text-slate-400">
+              Share your completed lessons, quiz scores, and Qiskit Aer challenges with a server-signed HMAC-SHA256 integrity digest. Off by default for privacy.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-200">
+              <input
+                type="checkbox"
+                checked={Boolean(progress.user.public_passport_enabled)}
+                onChange={(e) => handleTogglePassport(e.target.checked)}
+              />
+              Public Sharing {progress.user.public_passport_enabled ? "On" : "Off"}
+            </label>
+            <Link
+              href={`/passport/${progress.user.id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3.5 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20"
+            >
+              View Passport <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </section>
       )}
 
       {progress && progress.recommendations.length > 0 && (

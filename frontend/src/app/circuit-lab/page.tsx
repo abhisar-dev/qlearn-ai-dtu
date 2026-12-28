@@ -2,9 +2,10 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Download, Play, Plus, RotateCcw, Save, SkipBack, SkipForward, Trash2, Upload } from "lucide-react";
-import { api, getStoredUser } from "@/lib/api";
-import type { CircuitIR, GateName, GateOperation, MeasurementOperation, SimulationResult } from "@/lib/types";
+import { Activity, Download, Play, Plus, RotateCcw, Save, SkipBack, SkipForward, Trash2, Upload, WifiOff } from "lucide-react";
+import { api, ApiError, getStoredUser } from "@/lib/api";
+import { OFFLINE_MAX_QUBITS, runOfflineSimulation } from "@/lib/offlineSim";
+import type { CircuitIR, GateName, GateOperation, MeasurementOperation, NoiseConfig, SimulationResult } from "@/lib/types";
 import SimulationResults, { BlochSphereMini } from "@/components/SimulationResults";
 import MentorDrawer from "@/components/MentorDrawer";
 
@@ -103,6 +104,13 @@ function CircuitLabContent() {
   const [measureAll, setMeasureAll] = useState(true);
   const [shots, setShots] = useState(1024);
   const [autoSimulate, setAutoSimulate] = useState(false);
+
+  // Real-Hardware Noise Lab controls
+  const [noiseEnabled, setNoiseEnabled] = useState(false);
+  const [depol1q, setDepol1q] = useState(0.02);
+  const [depol2q, setDepol2q] = useState(0.06);
+  const [readoutErr, setReadoutErr] = useState(0.03);
+  const [offlineFallbackNotice, setOfflineFallbackNotice] = useState<string | null>(null);
 
   // Gate builder controls
   const [selectedGate, setSelectedGate] = useState<GateName>("h");
@@ -229,16 +237,54 @@ function CircuitLabContent() {
   const handleRunSimulation = async (irOverride?: CircuitIR) => {
     setRunning(true);
     setError(null);
+    setOfflineFallbackNotice(null);
+    const irToRun = irOverride || currentIR;
+    const noiseConfig: NoiseConfig | undefined = noiseEnabled
+      ? { enabled: true, depolarizing_1q: depol1q, depolarizing_2q: depol2q, readout_error: readoutErr }
+      : undefined;
+
+    // Zero-internet fallback when browser is explicitly offline
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (irToRun.qubits <= OFFLINE_MAX_QUBITS) {
+        const offlineRes = runOfflineSimulation(irToRun, shots, 42);
+        setSimId(undefined);
+        setSimResult(offlineRes);
+        setStaleCircuit(false);
+        setStepIdx(0);
+        setOfflineFallbackNotice(
+          "You are offline. Executed locally using the Offline Browser Engine (<=4 qubits JS fallback — not Qiskit Aer). Noise Lab requires backend connectivity."
+        );
+      } else {
+        setError(`Offline browser engine supports up to ${OFFLINE_MAX_QUBITS} qubits. Reduce qubits or reconnect for Qiskit Aer.`);
+      }
+      setRunning(false);
+      return;
+    }
+
     try {
-      const irToRun = irOverride || currentIR;
-      const res = await api.simulate(irToRun, shots, undefined, true);
+      const res = await api.simulate(irToRun, shots, undefined, true, noiseConfig);
       setSimId(res.simulation_id);
       setSimResult(res.result);
       setStaleCircuit(false);
       const lastStep = res.result.steps ? res.result.steps.length - 1 : 0;
       setStepIdx(lastStep);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Simulation failed.");
+      if (
+        err instanceof ApiError &&
+        (err.errorCode === "NETWORK_ERROR" || err.errorCode === "TIMEOUT") &&
+        irToRun.qubits <= OFFLINE_MAX_QUBITS
+      ) {
+        const offlineRes = runOfflineSimulation(irToRun, shots, 42);
+        setSimId(undefined);
+        setSimResult(offlineRes);
+        setStaleCircuit(false);
+        setStepIdx(0);
+        setOfflineFallbackNotice(
+          "Backend unreachable — fell back to the Offline Browser Engine (<=4 qubits JS — not Qiskit Aer)."
+        );
+      } else {
+        setError(err instanceof Error ? err.message : "Simulation failed.");
+      }
     } finally {
       setRunning(false);
     }
@@ -561,6 +607,87 @@ function CircuitLabContent() {
         </div>
       </div>
 
+      {/* Real-Hardware Noise Lab Panel */}
+      <div className="quantum-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-rose-400" />
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+                Real-Hardware Noise Lab (Qiskit Aer NoiseModel)
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Compare ideal simulation against depolarizing 1q/2q gate noise and symmetric readout errors.
+              </p>
+            </div>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-rose-200">
+            <input
+              type="checkbox"
+              checked={noiseEnabled}
+              onChange={(e) => setNoiseEnabled(e.target.checked)}
+              aria-label="Enable hardware noise simulation"
+            />
+            Enable Noise Model
+          </label>
+        </div>
+        {noiseEnabled && (
+          <div className="mt-4 grid gap-4 border-t border-slate-800 pt-3 sm:grid-cols-3">
+            <label className="text-xs text-slate-300">
+              <div className="mb-1 flex justify-between">
+                <span>1-Qubit Depolarizing</span>
+                <span className="font-mono text-rose-300">{(depol1q * 100).toFixed(1)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={0.2}
+                step={0.005}
+                value={depol1q}
+                onChange={(e) => setDepol1q(Number(e.target.value))}
+                className="w-full accent-rose-400"
+              />
+            </label>
+            <label className="text-xs text-slate-300">
+              <div className="mb-1 flex justify-between">
+                <span>2-Qubit Depolarizing</span>
+                <span className="font-mono text-rose-300">{(depol2q * 100).toFixed(1)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={0.4}
+                step={0.01}
+                value={depol2q}
+                onChange={(e) => setDepol2q(Number(e.target.value))}
+                className="w-full accent-rose-400"
+              />
+            </label>
+            <label className="text-xs text-slate-300">
+              <div className="mb-1 flex justify-between">
+                <span>Readout Flip Error</span>
+                <span className="font-mono text-rose-300">{(readoutErr * 100).toFixed(1)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={0.2}
+                step={0.005}
+                value={readoutErr}
+                onChange={(e) => setReadoutErr(Number(e.target.value))}
+                className="w-full accent-rose-400"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+
+      {offlineFallbackNotice && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+          <WifiOff className="h-4 w-4 shrink-0" />
+          <span>{offlineFallbackNotice}</span>
+        </div>
+      )}
       {error && <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
       {staleCircuit && (
         <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">

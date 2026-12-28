@@ -401,6 +401,70 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Hult Prize Impact & Classroom Suite */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-400">
+              Beyond Simulation · Real-World Impact Edition
+            </p>
+            <h2 className="mt-1 text-2xl font-extrabold text-white">
+              Built for classrooms, rural bandwidth &amp; verified skills
+            </h2>
+          </div>
+          <Link href="/impact" className="text-xs font-semibold text-sky-400 hover:underline">
+            View Live Impact Telemetry →
+          </Link>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              href: "/impact-lab",
+              tag: "Applied QAOA",
+              title: "Quantum for Your City",
+              desc: "Optimize rural vaccine routing, solar microgrids & emergency shifts with Qiskit COBYLA vs. exact classical brute-force.",
+              accent: "text-emerald-300 border-emerald-500/30",
+            },
+            {
+              href: "/circuit-lab",
+              tag: "Noise + Offline ≤4q",
+              title: "Noise Lab & Offline JS",
+              desc: "Inject real Aer depolarizing/readout errors online, or fall back to an honest ≤4-qubit browser engine with zero internet.",
+              accent: "text-rose-300 border-rose-500/30",
+            },
+            {
+              href: "/algorithms",
+              tag: "Query Scaling",
+              title: "Classical vs. Quantum Race",
+              desc: "Interactive scaling arena comparing Grover & Deutsch–Jozsa oracle queries against classical baselines up to N=4096.",
+              accent: "text-sky-300 border-sky-500/30",
+            },
+            {
+              href: "/instructor",
+              tag: "Faculty RBAC",
+              title: "Classroom Console & Passports",
+              desc: "Per-question misconception heatmaps, formula-safe CSV exports, opt-in HMAC Skill Passports & 5-language QT Mentor.",
+              accent: "text-violet-300 border-violet-500/30",
+            },
+          ].map((card) => (
+            <Link
+              key={card.title}
+              href={card.href}
+              className={`quantum-card flex flex-col justify-between p-5 transition hover:border-sky-400/50 ${card.accent}`}
+            >
+              <div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider opacity-90">
+                  {card.tag}
+                </span>
+                <h3 className="mt-1.5 text-sm font-bold text-white">{card.title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{card.desc}</p>
+              </div>
+              <span className="mt-3 text-xs font-semibold text-sky-300">Open →</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* Bottom Framed CTA Banner */}
       <section className="quantum-card quantum-glow flex flex-col items-center p-10 text-center space-y-4">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-400/30 bg-sky-500/15 text-sky-300">

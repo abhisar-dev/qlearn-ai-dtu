@@ -64,6 +64,27 @@ export interface SimulationStep {
   narration: string;
 }
 
+export interface NoiseConfig {
+  enabled: boolean;
+  depolarizing_1q: number;
+  depolarizing_2q: number;
+  readout_error: number;
+}
+
+export interface NoiseSimulationResult {
+  enabled: boolean;
+  model: string;
+  parameters: {
+    depolarizing_1q: number;
+    depolarizing_2q: number;
+    readout_error: number;
+  };
+  noisy_counts: Record<string, number>;
+  noisy_shot_probabilities: Record<string, number>;
+  distribution_fidelity: number;
+  total_variation_distance: number;
+}
+
 export interface SimulationResult {
   bit_order: string;
   counts_bit_order?: string;
@@ -84,6 +105,7 @@ export interface SimulationResult {
   qiskit_raw_counts: Record<string, number>;
   bloch_vectors: BlochVector[];
   steps?: SimulationStep[];
+  noise_simulation?: NoiseSimulationResult;
   metadata: {
     sdk?: string;
     qiskit_version: string;
@@ -104,6 +126,7 @@ export interface UserProfile {
   full_name: string;
   role: string;
   learner_level: "beginner" | "intermediate" | "advanced";
+  public_passport_enabled?: boolean;
   created_at?: string | null;
 }
 
@@ -211,6 +234,8 @@ export interface OptimizationResult {
   optimized_circuit_ir: CircuitIR;
 }
 
+export type MentorLanguage = "en" | "hinglish" | "hi" | "bn" | "ta";
+
 export interface MentorResponse {
   answer: string;
   learning_steps: string[];
@@ -220,6 +245,135 @@ export interface MentorResponse {
   grounded_on_simulation: boolean;
   grounding_verified?: boolean;
   injection_blocked: boolean;
+  language?: MentorLanguage;
+}
+
+export interface ImpactScenario {
+  slug: string;
+  title: string;
+  sdg: string;
+  summary: string;
+  nodes: { id: number; label: string; x: number; y: number }[];
+  edges: { u: number; v: number; weight: number; label: string }[];
+  group_labels: Record<string, string>;
+}
+
+export interface ImpactSolveResult {
+  scenario: ImpactScenario;
+  optimizer: string;
+  iterations: number;
+  history: { iteration: number; value: number }[];
+  expected_cut_value: number;
+  exact_classical_optimum: number;
+  approximation_ratio: number;
+  optimal_bitstrings_classical: string[];
+  probability_of_exact_optimum: number;
+  recommended_bitstring: string;
+  recommended_bitstring_prob: number;
+  recommended_cut_value: number;
+  top_states: { bits: string; probability: number; is_optimal: boolean }[];
+}
+
+export interface ImpactMetrics {
+  measured_at: string;
+  data_source: string;
+  metrics: {
+    learners: number;
+    educators: number;
+    lessons_completed: number;
+    simulations_run: number;
+    saved_circuits: number;
+    quiz_attempts: number;
+    challenges_passed: number;
+    average_quiz_score: number | null;
+  };
+  curriculum_catalog: {
+    lessons: number;
+    quizzes: number;
+    challenges: number;
+    algorithms: number;
+    impact_scenarios: number;
+  };
+  sdg_alignment: { sdg: string; title: string; detail: string }[];
+  social_enterprise_model: {
+    tier: string;
+    price_label: string;
+    subsidy_role: string;
+    includes: string[];
+  }[];
+  transparency_note: string;
+}
+
+export interface PassportData {
+  passport: {
+    user_id: string;
+    full_name: string;
+    learner_level: string;
+    member_since: string | null;
+    lessons_completed: number;
+    total_lessons: number;
+    lesson_slugs: string[];
+    quizzes_taken: number;
+    average_quiz_score: number | null;
+    best_quiz_scores: Record<string, number>;
+    challenges_passed: number;
+    total_challenges: number;
+    passed_challenge_slugs: string[];
+    saved_circuits_count: number;
+  };
+  public_sharing_enabled: boolean;
+  integrity: {
+    algorithm: string;
+    digest: string;
+    scope: string;
+    issued_at: string;
+    disclaimer: string;
+  };
+}
+
+export interface InstructorAnalytics {
+  cohort_summary: {
+    total_students: number;
+    active_students: number;
+    total_lessons_completed: number;
+    total_simulations_run: number;
+    total_quiz_attempts: number;
+    total_challenge_attempts: number;
+    average_quiz_score: number | null;
+  };
+  misconception_heatmap: {
+    quiz_slug: string;
+    quiz_title: string;
+    topic: string;
+    question_id: string;
+    prompt: string;
+    correct_option_text: string;
+    attempts: number;
+    correct: number;
+    missed: number;
+    miss_rate_pct: number;
+  }[];
+  challenge_pass_rates: {
+    slug: string;
+    title: string;
+    topic: string;
+    difficulty: string;
+    attempts: number;
+    passed: number;
+    unique_students_passed: number;
+    pass_rate_pct: number;
+  }[];
+  students: {
+    id: string;
+    full_name: string;
+    email: string;
+    learner_level: string;
+    lessons_completed: number;
+    quizzes_taken: number;
+    average_quiz_score: number | null;
+    challenges_passed: number;
+    public_passport_enabled: boolean;
+  }[];
 }
 
 export interface ResearchReference {

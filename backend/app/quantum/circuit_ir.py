@@ -115,11 +115,19 @@ class CircuitIR(BaseModel):
         return self
 
 
+class NoiseConfig(BaseModel):
+    enabled: bool = False
+    depolarizing_1q: float = Field(default=0.02, ge=0.0, le=0.2)
+    depolarizing_2q: float = Field(default=0.05, ge=0.0, le=0.4)
+    readout_error: float = Field(default=0.02, ge=0.0, le=0.2)
+
+
 class SimulationRequest(BaseModel):
     circuit: CircuitIR
     shots: StrictInt = Field(default=1024, ge=1)
     seed: Optional[StrictInt] = Field(default=None, ge=0, le=2147483647)
     include_steps: bool = Field(default=False)
+    noise_config: Optional[NoiseConfig] = None
 
     @model_validator(mode="after")
     def validate_shots(self) -> "SimulationRequest":

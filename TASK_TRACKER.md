@@ -18,4 +18,8 @@
 | T-14 | M5 | Independent Quantum Science Critic, Security Red Team & Live Browser QA | Subagents | DONE |
 | T-15 | M6 | Remediate all High/Medium findings + UI sort order + add regression tests | Orchestrator | DONE |
 | T-16 | M7 | Clean `pytest` (71/71), Alembic cycle, `next build` (14/14) | Orchestrator | DONE |
-| T-17 | M8 | Update all 20 memory docs, README, final Git commit, verified release ZIP | Orchestrator | IN PROGRESS |
+| T-17 | M8 | Update docs, README, Git commit (`ea1e2e9`), verified release ZIP v1 | Orchestrator | DONE |
+| T-18 | M8 | Reference-inspired UI polish (`quantum-labs-one.vercel.app`) + QA (`5596898`) | Orchestrator + `8b729a51` / `4154ad9c` | DONE |
+| T-19 | M8 | Implement 8 Hult Prize final prototype upgrades + migration `0003` + `offlineSim.ts` | Orchestrator | DONE |
+| T-20 | M8 | Write & pass `test_hult_upgrades.py` (5/5; 76/76 total) + `next build` (17/17 + 3) + live HTTP checks | Orchestrator | DONE |
+| T-21 | M8 | Update docs, commit v1.2 final prototype, build & verify `qlearn-ai-hult-final.zip` | Orchestrator | DONE |

@@ -79,16 +79,50 @@ export default function SimulationResults({ result }: { result: SimulationResult
     })
     .join(" + ");
 
+  const isOfflineEngine = result.metadata.simulator_backend.toLowerCase().includes("offline browser");
+
+  // Build ideal vs noisy shot probability comparison data if Noise Lab was enabled
+  const noiseCompareData = result.noise_simulation
+    ? Array.from(
+        new Set([
+          ...Object.keys(result.shot_probabilities),
+          ...Object.keys(result.noise_simulation.noisy_shot_probabilities),
+        ])
+      )
+        .map((basis) => ({
+          basis: `|${basis}⟩`,
+          idealPct: Number(((result.shot_probabilities[basis] ?? 0) * 100).toFixed(1)),
+          noisyPct: Number(((result.noise_simulation!.noisy_shot_probabilities[basis] ?? 0) * 100).toFixed(1)),
+        }))
+        .sort((a, b) => Math.max(b.idealPct, b.noisyPct) - Math.max(a.idealPct, a.noisyPct))
+        .slice(0, maxBars)
+    : [];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 px-4 py-2.5 text-xs text-slate-300">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+          isOfflineEngine
+            ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
+            : "border-sky-500/25 bg-sky-500/5 text-slate-300"
+        }`}
+      >
         <span>
-          <strong className="text-sky-300">Real Qiskit Aer Output</strong> · Qiskit{" "}
-          {result.metadata.qiskit_version} / Aer {result.metadata.qiskit_aer_version} ·{" "}
-          {result.shots} shots · {result.metadata.runtime_ms} ms
-          {typeof result.metadata.queue_wait_ms === "number" && result.metadata.queue_wait_ms > 1
-            ? ` (queue ${result.metadata.queue_wait_ms} ms)`
-            : ""}
+          {isOfflineEngine ? (
+            <>
+              <strong className="text-amber-300">Offline Browser Engine (≤4 Qubits · Not Qiskit Aer)</strong> ·{" "}
+              {result.shots} seeded shots · {result.metadata.runtime_ms} ms
+            </>
+          ) : (
+            <>
+              <strong className="text-sky-300">Real Qiskit Aer Output</strong> · Qiskit{" "}
+              {result.metadata.qiskit_version} / Aer {result.metadata.qiskit_aer_version} ·{" "}
+              {result.shots} shots · {result.metadata.runtime_ms} ms
+              {typeof result.metadata.queue_wait_ms === "number" && result.metadata.queue_wait_ms > 1
+                ? ` (queue ${result.metadata.queue_wait_ms} ms)`
+                : ""}
+            </>
+          )}
         </span>
         <span className="font-mono text-[11px] text-indigo-300">
           Statevector: |q0…q{result.qubits - 1}⟩ (q0-left) · Norm: {result.statevector_norm}
@@ -184,6 +218,48 @@ export default function SimulationResults({ result }: { result: SimulationResult
           </div>
         </div>
       </div>
+
+      {result.noise_simulation && (
+        <div className="quantum-card space-y-4 border-rose-500/30 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white">
+                Real-Hardware Noise Lab Comparison (Qiskit Aer NoiseModel)
+              </h3>
+              <p className="text-xs text-slate-400">
+                1q depolarizing {(result.noise_simulation.parameters.depolarizing_1q * 100).toFixed(1)}% · 2q depolarizing {(result.noise_simulation.parameters.depolarizing_2q * 100).toFixed(1)}% · readout error {(result.noise_simulation.parameters.readout_error * 100).toFixed(1)}%
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-emerald-300">
+                Bhattacharyya Fidelity: {(result.noise_simulation.distribution_fidelity * 100).toFixed(1)}%
+              </span>
+              <span className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-mono text-rose-300">
+                TVD: {(result.noise_simulation.total_variation_distance * 100).toFixed(1)}%
+              </span>
+            </div>
+          </div>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={noiseCompareData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <XAxis dataKey="basis" stroke="#94a3b8" fontSize={11} />
+                <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} unit="%" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#0b1324",
+                    borderColor: "#334155",
+                    borderRadius: "0.5rem",
+                    color: "#f8fafc",
+                  }}
+                />
+                <Bar name="Ideal Shot %" dataKey="idealPct" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                <Bar name="Noisy Aer %" dataKey="noisyPct" fill="#fb7185" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       <div className="quantum-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

@@ -42,8 +42,11 @@ export default function RootLayout({
             <div className="flex flex-wrap gap-4">
               <Link href="/learn" className="hover:text-cyan-300">Curriculum</Link>
               <Link href="/algorithms" className="hover:text-cyan-300">Algorithms</Link>
+              <Link href="/impact-lab" className="hover:text-cyan-300">Impact Lab</Link>
               <Link href="/circuit-lab" className="hover:text-cyan-300">Circuit Lab</Link>
               <Link href="/code-lab" className="hover:text-cyan-300">Code Lab</Link>
+              <Link href="/impact" className="hover:text-cyan-300">Live Impact</Link>
+              <Link href="/instructor" className="hover:text-cyan-300">Faculty</Link>
               <Link href="/offline" className="hover:text-cyan-300">Offline Info</Link>
             </div>
           </div>

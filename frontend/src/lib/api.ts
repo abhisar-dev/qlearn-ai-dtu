@@ -3,10 +3,17 @@ import type {
   AlgorithmSummary,
   AlgorithmVerifyResult,
   CircuitIR,
+  ImpactMetrics,
+  ImpactScenario,
+  ImpactSolveResult,
+  InstructorAnalytics,
   LessonDetail,
   LessonSummary,
+  MentorLanguage,
   MentorResponse,
+  NoiseConfig,
   OptimizationResult,
+  PassportData,
   ReferencesPayload,
   SavedCircuit,
   SimulationResult,
@@ -139,7 +146,11 @@ export const api = {
   logout: () => apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
 
   getMe: () => apiFetch<{ user: UserProfile }>("/api/v1/auth/me"),
-  updateMe: (body: { full_name?: string; learner_level?: "beginner" | "intermediate" | "advanced" }) =>
+  updateMe: (body: {
+    full_name?: string;
+    learner_level?: "beginner" | "intermediate" | "advanced";
+    public_passport_enabled?: boolean;
+  }) =>
     apiFetch<{ user: UserProfile }>("/api/v1/auth/me", {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -153,12 +164,24 @@ export const api = {
       { method: "POST", body: JSON.stringify({ selected_index }) }
     ),
 
-  simulate: (circuit: CircuitIR, shots = 1024, seed?: number, include_steps = false) =>
+  simulate: (
+    circuit: CircuitIR,
+    shots = 1024,
+    seed?: number,
+    include_steps = false,
+    noise_config?: NoiseConfig
+  ) =>
     apiFetch<{ simulation_id: string; circuit: CircuitIR; result: SimulationResult }>(
       "/api/v1/simulations",
       {
         method: "POST",
-        body: JSON.stringify({ circuit, shots, seed: seed ?? null, include_steps }),
+        body: JSON.stringify({
+          circuit,
+          shots,
+          seed: seed ?? null,
+          include_steps,
+          noise_config: noise_config ?? null,
+        }),
       }
     ),
   listSimulations: (limit = 10) =>
@@ -225,6 +248,7 @@ export const api = {
     circuit_ir?: CircuitIR;
     simulation_id?: string;
     run_if_missing?: boolean;
+    language?: MentorLanguage;
   }) =>
     apiFetch<MentorResponse>("/api/v1/mentor/chat", {
       method: "POST",
@@ -320,4 +344,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ circuit_ir }),
     }),
+
+  // Hult Prize Final Prototype Endpoints
+  getImpactCases: () => apiFetch<{ scenarios: ImpactScenario[] }>("/api/v1/impact-cases"),
+  solveImpactCase: (slug: string, body: { depth_p?: number; max_iter?: number } = {}) =>
+    apiFetch<ImpactSolveResult>(`/api/v1/impact-cases/${slug}/solve`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getImpactMetrics: () => apiFetch<ImpactMetrics>("/api/v1/impact/metrics"),
+  getPassport: (userId: string) => apiFetch<PassportData>(`/api/v1/passport/${userId}`),
+  verifyPassport: (userId: string, digest?: string) =>
+    apiFetch<{
+      user_id: string;
+      valid: boolean;
+      digest: string;
+      provided_digest_checked: boolean;
+      algorithm: string;
+      verified_at: string;
+    }>(`/api/v1/passport/${userId}/verify${digest ? `?digest=${encodeURIComponent(digest)}` : ""}`),
+  getInstructorAnalytics: () => apiFetch<InstructorAnalytics>("/api/v1/instructor/analytics"),
+  getInstructorExportCsvUrl: () => `${API_BASE}/api/v1/instructor/export.csv`,
 };

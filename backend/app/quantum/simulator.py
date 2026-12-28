@@ -262,6 +262,7 @@ def run_simulation(
     shots: int = 1024,
     seed: Optional[int] = None,
     include_steps: bool = False,
+    noise_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Execute real Qiskit statevector + Aer shot-based measurement simulation with slot control."""
     settings = get_settings()
@@ -338,7 +339,58 @@ def run_simulation(
             bits: round(count / shots, 6) for bits, count in canonical_counts.items()
         }
 
-        # 4. Optional gate-by-gate snapshots
+        # 4. Optional Real-Hardware Noise Lab run (Qiskit Aer NoiseModel)
+        noise_result: Optional[Dict[str, Any]] = None
+        if noise_config and noise_config.get("enabled"):
+            from qiskit_aer.noise import NoiseModel, ReadoutError, depolarizing_error
+
+            p1 = float(noise_config.get("depolarizing_1q", 0.02))
+            p2 = float(noise_config.get("depolarizing_2q", 0.05))
+            pr = float(noise_config.get("readout_error", 0.02))
+            nm = NoiseModel()
+            if p1 > 0:
+                nm.add_all_qubit_quantum_error(
+                    depolarizing_error(p1, 1), ["h", "x", "y", "z", "s", "t", "rx", "ry", "rz"]
+                )
+            if p2 > 0:
+                nm.add_all_qubit_quantum_error(
+                    depolarizing_error(p2, 2), ["cx", "cz", "swap"]
+                )
+            if pr > 0:
+                nm.add_all_qubit_readout_error(
+                    ReadoutError([[1.0 - pr, pr], [pr, 1.0 - pr]])
+                )
+            noisy_sim = AerSimulator(noise_model=nm)
+            noisy_job = noisy_sim.run(meas_qc, **run_kwargs)
+            noisy_raw = {str(k): int(v) for k, v in noisy_job.result().get_counts().items()}
+            noisy_counts: Dict[str, int] = {}
+            for bits, count in noisy_raw.items():
+                noisy_counts[_reverse_bitstring(bits.replace(" ", ""))] = count
+            noisy_counts = dict(sorted(noisy_counts.items()))
+            noisy_probs = {b: round(c / shots, 6) for b, c in noisy_counts.items()}
+
+            # Bhattacharyya classical fidelity between ideal shot freqs & noisy shot freqs
+            all_keys = set(shot_probabilities.keys()) | set(noisy_probs.keys())
+            bhattacharyya = sum(
+                float(np.sqrt(max(0.0, shot_probabilities.get(k, 0.0)) * max(0.0, noisy_probs.get(k, 0.0))))
+                for k in all_keys
+            )
+            tvd = 0.5 * sum(abs(shot_probabilities.get(k, 0.0) - noisy_probs.get(k, 0.0)) for k in all_keys)
+            noise_result = {
+                "enabled": True,
+                "model": "Qiskit Aer NoiseModel (Depolarizing + Symmetric Readout Error)",
+                "parameters": {
+                    "depolarizing_1q": round(p1, 4),
+                    "depolarizing_2q": round(p2, 4),
+                    "readout_error": round(pr, 4),
+                },
+                "noisy_counts": noisy_counts,
+                "noisy_shot_probabilities": noisy_probs,
+                "distribution_fidelity": round(min(1.0, bhattacharyya * bhattacharyya), 4),
+                "total_variation_distance": round(tvd, 4),
+            }
+
+        # 5. Optional gate-by-gate snapshots
         steps_included = False
         steps_omitted_reason: Optional[str] = None
         steps_payload: Optional[List[Dict[str, Any]]] = None
@@ -388,6 +440,8 @@ def run_simulation(
         }
         if steps_payload is not None:
             result["steps"] = steps_payload
+        if noise_result is not None:
+            result["noise_simulation"] = noise_result
         return result
 
 

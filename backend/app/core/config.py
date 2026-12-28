@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     llm_base_url: str = os.getenv("LLM_BASE_URL", "")
     llm_timeout_seconds: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "20.0"))
 
+    # Demo educator seeding (development/test ONLY — never seeded in production!)
+    demo_instructor_password: str = os.getenv("DEMO_INSTRUCTOR_PASSWORD", "InstructorDemo2026!")
+
     @model_validator(mode="after")
     def validate_production_guards(self) -> "Settings":
         if not (5 <= self.jwt_expire_minutes <= 10080):

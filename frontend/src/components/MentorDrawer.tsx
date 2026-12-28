@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bot, Cpu, Play, Send, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { api, getStoredUser } from "@/lib/api";
-import type { CircuitIR, MentorResponse, SimulationResult } from "@/lib/types";
+import type { CircuitIR, MentorLanguage, MentorResponse, SimulationResult } from "@/lib/types";
 
 interface MentorDrawerProps {
   circuit?: CircuitIR;
@@ -70,6 +70,7 @@ export default function MentorDrawer({
 }: MentorDrawerProps) {
   const [question, setQuestion] = useState(defaultQuestion);
   const [level, setLevel] = useState<"beginner" | "intermediate" | "advanced">("beginner");
+  const [language, setLanguage] = useState<MentorLanguage>("en");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<{ q: string; res: MentorResponse }[]>([]);
@@ -131,6 +132,7 @@ export default function MentorDrawer({
         lesson_slug: lessonSlug,
         circuit_ir: circuit,
         simulation_id: staleCircuit ? undefined : simulationId,
+        language,
       });
       setHistory((prev) => [...prev, { q: qText, res }]);
       setQuestion("");
@@ -181,7 +183,19 @@ export default function MentorDrawer({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as MentorLanguage)}
+            className="rounded-lg border border-slate-700 bg-[#080f24] px-2 py-1 text-xs text-cyan-200"
+            aria-label="QT mentor language"
+          >
+            <option value="en">EN</option>
+            <option value="hinglish">Hinglish</option>
+            <option value="hi">हिन्दी</option>
+            <option value="bn">বাংলা</option>
+            <option value="ta">தமிழ்</option>
+          </select>
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value as "beginner" | "intermediate" | "advanced")}

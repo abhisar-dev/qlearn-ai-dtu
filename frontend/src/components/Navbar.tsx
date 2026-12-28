@@ -68,7 +68,7 @@ export default function Navbar() {
       {offline && (
         <div className="flex items-center justify-center gap-2 bg-amber-500/15 px-4 py-1.5 text-xs font-medium text-amber-200">
           <WifiOff className="h-3.5 w-3.5" />
-          Offline Mode — Cached learning pages & animations stay available; Qiskit Aer simulation requires connectivity.
+          Offline Mode — Cached lessons &amp; ≤4-qubit Browser Fallback Engine stay active in Circuit Lab (not Qiskit Aer).
         </div>
       )}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
@@ -165,6 +165,27 @@ export default function Navbar() {
               className="rounded-lg px-3 py-2 text-sm text-sky-300 hover:bg-slate-800"
             >
               QT Mentor
+            </Link>
+            <Link
+              href="/impact-lab"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm text-emerald-300 hover:bg-slate-800"
+            >
+              Impact Lab (QAOA)
+            </Link>
+            <Link
+              href="/impact"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+            >
+              Live Impact
+            </Link>
+            <Link
+              href="/instructor"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+            >
+              Faculty Console
             </Link>
             {user ? (
               <button

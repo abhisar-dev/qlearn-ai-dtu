@@ -344,6 +344,7 @@ def get_progress(
             "full_name": current_user.full_name,
             "role": current_user.role,
             "learner_level": current_user.learner_level,
+            "public_passport_enabled": bool(getattr(current_user, "public_passport_enabled", False)),
         },
         "summary": {
             "lessons_completed": len(completed_slugs),

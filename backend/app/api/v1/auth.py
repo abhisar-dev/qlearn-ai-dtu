@@ -44,6 +44,7 @@ class LoginRequest(BaseModel):
 class ProfileUpdateRequest(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
     learner_level: Optional[str] = None
+    public_passport_enabled: Optional[bool] = None
 
 
 def _user_dict(user: User) -> dict:
@@ -53,6 +54,7 @@ def _user_dict(user: User) -> dict:
         "full_name": user.full_name,
         "role": user.role,
         "learner_level": user.learner_level,
+        "public_passport_enabled": bool(getattr(user, "public_passport_enabled", False)),
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }
 
@@ -198,6 +200,8 @@ def update_me(
                 detail="learner_level must be one of: beginner, intermediate, advanced.",
             )
         current_user.learner_level = payload.learner_level
+    if payload.public_passport_enabled is not None:
+        current_user.public_passport_enabled = payload.public_passport_enabled
     db.commit()
     db.refresh(current_user)
     return {"user": _user_dict(current_user)}

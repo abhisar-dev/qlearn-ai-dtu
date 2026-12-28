@@ -17,7 +17,7 @@ import qiskit
 import qiskit_aer
 from sqlalchemy import text
 
-from app.api.v1 import auth, learning_routes, quantum_routes
+from app.api.v1 import auth, hult_routes, learning_routes, quantum_routes
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
 from app.db.seed import seed_database
@@ -61,6 +61,7 @@ def _select_rate_bucket(path: str, settings) -> tuple[str, int]:
         or path == "/api/v1/code/parse"
         or path.endswith("/verify")
         or path.endswith("/optimize")
+        or (path.startswith("/api/v1/impact-cases/") and path.endswith("/solve"))
         or (path.startswith("/api/v1/challenges/") and path.endswith("/attempts"))
     ):
         return "sim", settings.simulation_rate_limit_per_minute
@@ -280,6 +281,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(quantum_routes.router, prefix="/api/v1")
     app.include_router(learning_routes.router, prefix="/api/v1")
+    app.include_router(hult_routes.router, prefix="/api/v1")
 
     return app
 

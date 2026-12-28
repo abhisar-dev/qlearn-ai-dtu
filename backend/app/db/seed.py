@@ -1,7 +1,9 @@
 """Seed data for QLearn AI: 11 progressive lessons, 3 quizzes, and 4 hands-on challenges."""
 
 from sqlalchemy.orm import Session
-from app.models.models import Lesson, Quiz, Challenge
+from app.core.config import get_settings
+from app.core.security import hash_password
+from app.models.models import Lesson, Quiz, Challenge, User
 
 
 LESSONS_DATA = [
@@ -580,3 +582,23 @@ def seed_database(db: Session) -> None:
                         db.commit()
             except IntegrityError:
                 db.rollback()
+
+    # Seed demo educator account in development/test ONLY (never in production).
+    settings = get_settings()
+    if settings.environment.lower() in {"development", "dev", "test", "testing"}:
+        demo_email = "instructor@qlearn.ai"
+        try:
+            if not db.query(User).filter(User.email == demo_email).first():
+                db.add(
+                    User(
+                        email=demo_email,
+                        full_name="Dr. Demo Faculty",
+                        password_hash=hash_password(settings.demo_instructor_password),
+                        role="instructor",
+                        learner_level="advanced",
+                        public_passport_enabled=False,
+                    )
+                )
+                db.commit()
+        except IntegrityError:
+            db.rollback()

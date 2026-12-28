@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -25,6 +25,7 @@ from app.quantum.algorithms import (
 )
 from app.quantum.circuit_ir import CircuitIR, SimulationRequest
 from app.quantum.code_parser import CodeParseError, parse_qiskit_dsl
+from app.quantum.impact_qaoa import IMPACT_SCENARIOS, get_impact_scenario, solve_impact_scenario_qaoa
 from app.quantum.mentor import explain_parse_error, generate_mentor_response
 from app.quantum.simulator import SimulatorBusyError, run_simulation
 
@@ -66,6 +67,7 @@ async def create_simulation(
             shots=payload.shots,
             seed=payload.seed,
             include_steps=payload.include_steps,
+            noise_config=payload.noise_config.model_dump() if payload.noise_config else None,
         )
     except SimulatorBusyError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
@@ -427,7 +429,39 @@ async def optimize_algorithm(slug: str, payload: AlgorithmOptimizeRequest):
     )
 
 
+# ---------- Applied QAOA Impact Sandbox ("Quantum for Your City") ----------
+
+class ImpactSolveRequest(BaseModel):
+    depth_p: StrictInt = Field(default=2, ge=1, le=2)
+    max_iter: StrictInt = Field(default=60, ge=10, le=100)
+
+
+@router.get("/impact-cases")
+def list_impact_cases():
+    return {"scenarios": IMPACT_SCENARIOS}
+
+
+@router.post("/impact-cases/{slug}/solve")
+async def solve_impact_case(slug: str, payload: ImpactSolveRequest):
+    if not get_impact_scenario(slug):
+        raise HTTPException(status_code=404, detail="Impact scenario not found.")
+    try:
+        return await run_in_threadpool(
+            solve_impact_scenario_qaoa,
+            slug=slug,
+            depth_p=payload.depth_p,
+            max_iter=payload.max_iter,
+        )
+    except SimulatorBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
 # ---------- QT AI Quantum Mentor ----------
+
+_VALID_MENTOR_LANGUAGES = {"en", "hinglish", "hi", "bn", "ta"}
+
 
 class MentorChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
@@ -436,6 +470,7 @@ class MentorChatRequest(BaseModel):
     circuit_ir: Optional[Dict[str, Any]] = None
     simulation_id: Optional[str] = None
     run_if_missing: bool = False
+    language: str = Field(default="en", max_length=16)
 
 
 @router.post("/mentor/chat")
@@ -484,6 +519,10 @@ async def mentor_chat(
         except (SimulatorBusyError, ValueError):
             sim_result = None
 
+    lang = payload.language.strip().lower() if payload.language else "en"
+    if lang not in _VALID_MENTOR_LANGUAGES:
+        lang = "en"
+
     reply = await generate_mentor_response(
         question=payload.question,
         learner_level=level,
@@ -491,7 +530,9 @@ async def mentor_chat(
         circuit=validated_ir,
         simulation_result=sim_result,
         validation_error=validation_error,
+        language=lang,
     )
+    reply["language"] = lang
 
     if current_user is None:
         _prune_anonymous_rows(db, MentorConversation, settings.max_anon_records)
