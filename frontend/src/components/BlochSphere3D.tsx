@@ -116,7 +116,7 @@ export default function BlochSphere3D({
               setPitch(DEFAULT_PITCH);
             }}
             title="Reset camera"
-            className="absolute right-1 top-1 rounded-lg border border-slate-700/80 bg-[#0b1324] p-1.5 text-slate-400 hover:border-cyan-400/50 hover:text-cyan-300"
+            className="absolute right-1 top-1 rounded-lg border border-white/10 bg-[#12121a] p-1.5 text-zinc-400 hover:border-emerald-400/50 hover:text-emerald-300"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -134,20 +134,20 @@ export default function BlochSphere3D({
         >
           <defs>
             <radialGradient id={`sphere-${size}`} cx="38%" cy="32%" r="65%">
-              <stop offset="0%" stopColor="rgba(56,189,248,0.14)" />
-              <stop offset="70%" stopColor="rgba(15,23,42,0.22)" />
-              <stop offset="100%" stopColor="rgba(6,10,18,0.55)" />
+              <stop offset="0%" stopColor="rgba(16,185,129,0.18)" />
+              <stop offset="70%" stopColor="rgba(24,24,36,0.28)" />
+              <stop offset="100%" stopColor="rgba(11,11,16,0.62)" />
             </radialGradient>
           </defs>
-          <circle cx={cx} cy={cy} r={r} fill={`url(#sphere-${size})`} stroke="rgba(148,163,184,0.28)" strokeWidth="1" />
-          <polyline points={meridianXZ} fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="0.9" />
-          <polyline points={meridianYZ} fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="0.9" />
-          <polyline points={equator} fill="none" stroke="rgba(56,189,248,0.38)" strokeWidth="1" strokeDasharray="3 2" />
+          <circle cx={cx} cy={cy} r={r} fill={`url(#sphere-${size})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+          <polyline points={meridianXZ} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" />
+          <polyline points={meridianYZ} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" />
+          <polyline points={equator} fill="none" stroke="rgba(16,185,129,0.45)" strokeWidth="1.1" strokeDasharray="3 2" />
 
           {/* Axes */}
-          <line x1={axX1} y1={axY1} x2={axX2} y2={axY2} stroke="rgba(244,63,94,0.45)" strokeWidth="1" />
-          <line x1={ayX1} y1={ayY1} x2={ayX2} y2={ayY2} stroke="rgba(52,211,153,0.45)" strokeWidth="1" />
-          <line x1={azX1} y1={azY1} x2={azX2} y2={azY2} stroke="rgba(56,189,248,0.5)" strokeWidth="1" />
+          <line x1={axX1} y1={axY1} x2={axX2} y2={axY2} stroke="rgba(192,132,252,0.5)" strokeWidth="1" />
+          <line x1={ayX1} y1={ayY1} x2={ayX2} y2={ayY2} stroke="rgba(16,185,129,0.5)" strokeWidth="1" />
+          <line x1={azX1} y1={azY1} x2={azX2} y2={azY2} stroke="rgba(245,158,11,0.5)" strokeWidth="1" />
 
           {/* Labels */}
           <text x={zpX} y={zpY} textAnchor="middle" dominantBaseline="central" fill="#cbd5e1" fontSize={size < 160 ? 9 : 11} fontFamily="monospace">

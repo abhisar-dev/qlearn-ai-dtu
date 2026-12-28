@@ -8,15 +8,29 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-space)", "Space Grotesk", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "monospace"],
+      },
       colors: {
+        studio: {
+          bg: "#0b0b10",
+          surface: "#13131b",
+          elevated: "#1b1b26",
+          border: "#272736",
+          emerald: "#10b981",
+          amber: "#f59e0b",
+          orchid: "#c084fc",
+        },
         quantum: {
-          bg: "#060b19",
-          surface: "#0d152c",
-          card: "#111c3a",
-          border: "#1f2e57",
-          cyan: "#22d3ee",
-          indigo: "#6366f1",
-          violet: "#8b5cf6",
+          bg: "#0b0b10",
+          surface: "#13131b",
+          card: "#181822",
+          border: "#272736",
+          cyan: "#10b981",
+          indigo: "#c084fc",
+          violet: "#f59e0b",
         },
       },
     },

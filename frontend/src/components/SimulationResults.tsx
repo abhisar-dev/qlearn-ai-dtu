@@ -185,7 +185,7 @@ export default function SimulationResults({ result }: { result: SimulationResult
                     color: "#f8fafc",
                   }}
                 />
-                <Bar dataKey="counts" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="counts" fill="#10b981" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -212,7 +212,7 @@ export default function SimulationResults({ result }: { result: SimulationResult
                     color: "#f8fafc",
                   }}
                 />
-                <Bar dataKey="probability" fill="#818cf8" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="probability" fill="#c084fc" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -255,8 +255,8 @@ export default function SimulationResults({ result }: { result: SimulationResult
                     color: "#f8fafc",
                   }}
                 />
-                <Bar name="Ideal Shot %" dataKey="idealPct" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-                <Bar name="Noisy Aer %" dataKey="noisyPct" fill="#fb7185" radius={[4, 4, 0, 0]} />
+                <Bar name="Ideal Shot %" dataKey="idealPct" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar name="Noisy Aer %" dataKey="noisyPct" fill="#f59e0b" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

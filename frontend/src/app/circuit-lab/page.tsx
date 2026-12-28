@@ -425,7 +425,7 @@ function CircuitLabContent() {
           <button
             onClick={() => handleRunSimulation()}
             disabled={running}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="cta-glow inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-300 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {running ? "Simulating..." : "Run Simulation"}
@@ -433,32 +433,45 @@ function CircuitLabContent() {
         </div>
       </div>
 
-      {/* Top Presets Strip matching reference Circuit Lab */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-slate-400">Presets:</span>
-        {[
-          { label: "Bell State (Entanglement)", q: 2, ops: DEFAULT_BELL_IR.operations },
-          { label: "Superposition", q: 1, ops: [{ gate: "h" as GateName, controls: [], targets: [0], parameters: [] }] },
-          { label: "Phase (+Y)", q: 1, ops: [{ gate: "h" as GateName, controls: [], targets: [0], parameters: [] }, { gate: "s" as GateName, controls: [], targets: [0], parameters: [] }] },
-          { label: "GHZ (3q)", q: 3, ops: [{ gate: "h" as GateName, controls: [], targets: [0], parameters: [] }, { gate: "cx" as GateName, controls: [0], targets: [1], parameters: [] }, { gate: "cx" as GateName, controls: [1], targets: [2], parameters: [] }] },
-        ].map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            onClick={() => {
-              setQubits(preset.q);
-              setOperations(preset.ops);
-              setCustomMeasurements(null);
-              setMeasureAll(true);
-              setSimId(undefined);
-              setSimResult(null);
-              setStaleCircuit(false);
+      {/* Studio Quick Templates Dropdown Toolbar (replaces reference pill strip) */}
+      <div className="quantum-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+            Load Template
+          </span>
+          <select
+            defaultValue=""
+            onChange={(e) => {
+              const map: Record<string, { q: number; ops: GateOperation[] }> = {
+                bell: { q: 2, ops: DEFAULT_BELL_IR.operations },
+                super: { q: 1, ops: [{ gate: "h", controls: [], targets: [0], parameters: [] }] },
+                phase: { q: 1, ops: [{ gate: "h", controls: [], targets: [0], parameters: [] }, { gate: "s", controls: [], targets: [0], parameters: [] }] },
+                ghz: { q: 3, ops: [{ gate: "h", controls: [], targets: [0], parameters: [] }, { gate: "cx", controls: [0], targets: [1], parameters: [] }, { gate: "cx", controls: [1], targets: [2], parameters: [] }] },
+              };
+              const preset = map[e.target.value];
+              if (preset) {
+                setQubits(preset.q);
+                setOperations(preset.ops);
+                setCustomMeasurements(null);
+                setMeasureAll(true);
+                setSimId(undefined);
+                setSimResult(null);
+                setStaleCircuit(false);
+              }
             }}
-            className="rounded-full border border-slate-700/80 bg-[#0b1324] px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-400/50"
+            className="rounded-xl border border-white/10 bg-[#0d0d13] px-3 py-1.5 text-xs text-zinc-100"
+            aria-label="Load circuit template"
           >
-            {preset.label}
-          </button>
-        ))}
+            <option value="">Choose a starter circuit…</option>
+            <option value="bell">Bell Pair |Φ+⟩ (2q Entanglement)</option>
+            <option value="super">Equal Superposition |+⟩ (1q)</option>
+            <option value="phase">Phase Rotation |+i⟩ (H + S)</option>
+            <option value="ghz">GHZ Network (3q Entanglement)</option>
+          </select>
+        </div>
+        <span className="font-mono text-[11px] text-zinc-400">
+          {qubits} qubits · {operations.length} gates · IR v1
+        </span>
       </div>
 
       {/* Draggable Gate Palette */}
@@ -486,8 +499,12 @@ function CircuitLabContent() {
               onClick={() => setSelectedGate(g.name)}
               className={`cursor-grab rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition active:cursor-grabbing ${
                 selectedGate === g.name
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                  : "border-slate-700 bg-[#080f24] text-slate-200 hover:border-indigo-400"
+                  ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                  : g.kind === "controlled" || g.kind === "swap"
+                  ? "border-teal-500/30 bg-[#0d0d13] text-teal-200 hover:border-teal-400"
+                  : g.kind === "rotation"
+                  ? "border-purple-500/30 bg-[#0d0d13] text-purple-200 hover:border-purple-400"
+                  : "border-amber-500/25 bg-[#0d0d13] text-amber-100 hover:border-amber-400"
               }`}
             >
               {g.label}
@@ -590,7 +607,7 @@ function CircuitLabContent() {
         <div className="flex items-end gap-2">
           <button
             onClick={() => appendGateOp(selectedGate, targetQubit)}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-300"
           >
             <Plus className="h-3.5 w-3.5" /> Add Gate
           </button>
