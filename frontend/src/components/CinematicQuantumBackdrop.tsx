@@ -10,26 +10,26 @@ function createQuantumSpaceCanvas(width: number, height: number): HTMLCanvasElem
   const ctx = can.getContext("2d");
   if (!ctx) return can;
 
-  // Deep Space Gradient (#0D1F2D -> #1A1A3D)
+  // Deep Space Void Gradient (#040711 -> #090E22 -> #121232)
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#0D1F2D");
-  bg.addColorStop(0.5, "#121C38");
-  bg.addColorStop(1, "#1A1A3D");
+  bg.addColorStop(0, "#040711");
+  bg.addColorStop(0.5, "#090E22");
+  bg.addColorStop(1, "#121232");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Nebula Glows (#00BFFF, #8A2BE2, #00FF7F)
-  const g1 = ctx.createRadialGradient(width * 0.72, height * 0.35, 2, width * 0.72, height * 0.35, width * 0.45);
-  g1.addColorStop(0, "rgba(0, 191, 255, 0.85)");
-  g1.addColorStop(0.45, "rgba(138, 43, 226, 0.45)");
-  g1.addColorStop(1, "rgba(13, 31, 45, 0)");
+  // Subtle Space Nebula Glows
+  const g1 = ctx.createRadialGradient(width * 0.74, height * 0.34, 2, width * 0.74, height * 0.34, width * 0.44);
+  g1.addColorStop(0, "rgba(56, 189, 248, 0.55)");
+  g1.addColorStop(0.45, "rgba(168, 85, 247, 0.3)");
+  g1.addColorStop(1, "rgba(4, 7, 17, 0)");
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, width, height);
 
-  const g2 = ctx.createRadialGradient(width * 0.28, height * 0.68, 2, width * 0.28, height * 0.68, width * 0.42);
-  g2.addColorStop(0, "rgba(0, 255, 127, 0.65)");
-  g2.addColorStop(0.5, "rgba(0, 191, 255, 0.28)");
-  g2.addColorStop(1, "rgba(26, 26, 61, 0)");
+  const g2 = ctx.createRadialGradient(width * 0.25, height * 0.7, 2, width * 0.25, height * 0.7, width * 0.4);
+  g2.addColorStop(0, "rgba(52, 211, 153, 0.42)");
+  g2.addColorStop(0.5, "rgba(56, 189, 248, 0.2)");
+  g2.addColorStop(1, "rgba(4, 7, 17, 0)");
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, width, height);
 

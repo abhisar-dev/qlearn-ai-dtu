@@ -391,7 +391,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Slim 48px Sticky Breadcrumb Bar */}
-        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas/90 px-4 backdrop-blur-sm sm:px-6 print:hidden">
+        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-rail/85 px-4 backdrop-blur-md sm:px-6 print:hidden">
           <div className="flex min-w-0 items-center gap-2.5 text-xs">
             <button
               type="button"

@@ -33,10 +33,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0d1f2d",
+  themeColor: "#040711",
 };
 
-const themeInitScript = `try{var t=localStorage.getItem('qlearn-theme-v8');if(t==='light'){document.documentElement.classList.add('light');document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');}}catch(e){document.documentElement.classList.add('dark');}`;
+const themeInitScript = `try{var t=localStorage.getItem('qlearn-theme-v9');if(t==='light'){document.documentElement.classList.add('light');document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');}}catch(e){document.documentElement.classList.add('dark');}`;
 
 export default function RootLayout({
   children,
