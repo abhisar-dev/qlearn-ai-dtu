@@ -139,7 +139,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               QLearn <span className="text-emerald-400">Studio</span>
             </p>
             <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-400">
-              SIH26140 · Quantum IDE
+              Quantum Workbench
             </p>
           </div>
         </Link>
@@ -298,8 +298,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <footer className="border-t border-white/[0.06] bg-[#0a0a0f] px-4 py-5 text-[11px] text-zinc-500 sm:px-6 lg:px-8 print:hidden">
           <div className="mx-auto flex max-w-[1220px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p>
-              <span className="font-semibold text-emerald-400">QLearn Studio</span> · SIH26140 ·
-              Smart Education · Team ID 154581 (<span className="text-zinc-300">The Backpropagators</span>)
+              <span className="font-semibold text-emerald-400">QLearn Studio</span> · Interactive Quantum Learning &amp; Simulation Workbench
             </p>
             <div className="flex flex-wrap gap-4">
               <Link href="/impact" className="hover:text-emerald-300">Impact Telemetry</Link>

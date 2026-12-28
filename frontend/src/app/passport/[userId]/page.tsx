@@ -128,7 +128,7 @@ export default function SkillPassportPage() {
             </p>
           </div>
           <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-4 py-2 text-right font-mono text-[11px] text-cyan-200">
-            <div>SIH26140</div>
+            <div>QLEARN STUDIO</div>
             <div className="text-slate-400">ID: {p.user_id.slice(0, 13)}…</div>
           </div>
         </div>

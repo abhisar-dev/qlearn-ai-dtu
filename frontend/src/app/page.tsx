@@ -40,14 +40,13 @@ const RESEARCH = [
   { title: "Category System for Qubit Visual Representations", meta: "Qerimi et al. · EPJ Quantum Technology" },
 ];
 
-const TEAM = [
-  "Harshit Agarwal (Lead)",
-  "Om Bhattarai",
-  "Soumyadeep De",
-  "Veeraj Agarwal",
-  "Nitin Layek",
-  "Hrittika Shit",
-  "Rupam Sadhukhan (Mentor)",
+const GUARANTEES = [
+  "Real Qiskit Aer simulation",
+  "AST-sandboxed Code Lab",
+  "Offline ≤4q JS fallback",
+  "No physical hardware needed",
+  "Opt-in HMAC passports",
+  "5-language QT guidance",
 ];
 
 export default function HomePage() {
@@ -61,9 +60,9 @@ export default function HomePage() {
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-4">
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-              <span>SIH26140 · Smart Education</span>
+              <span>Interactive Quantum Education</span>
               <span className="text-zinc-500">·</span>
-              <span className="text-amber-300">National Quantum Mission Aligned</span>
+              <span className="text-amber-300">Open-Access Workbench</span>
             </div>
 
             <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
@@ -225,7 +224,7 @@ export default function HomePage() {
           <div className="mb-3 flex items-center gap-2">
             <GraduationCap className="h-4 w-4 text-emerald-400" />
             <h2 className="font-display text-sm font-bold uppercase tracking-wider text-white">
-              Research Foundations (SIH26140)
+              Research Foundations
             </h2>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -241,15 +240,15 @@ export default function HomePage() {
         <div className="quantum-card flex flex-col justify-between p-6 lg:col-span-4">
           <div className="space-y-2.5">
             <p className="flex items-center gap-1.5 text-xs font-bold text-white">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" /> The Backpropagators · ID 154581
+              <ShieldCheck className="h-4 w-4 text-emerald-400" /> Platform Guarantees
             </p>
             <p className="text-[11px] leading-relaxed text-zinc-400">
-              Built with zero physical quantum hardware required — AST-sandboxed Code Lab, Qiskit Aer backend, and honest offline ≤4-qubit JS fallback.
+              Built for classrooms and independent learners with zero physical quantum hardware required — combining authentic simulation, safe code execution, and privacy-first credentials.
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
-              {TEAM.map((m) => (
-                <span key={m} className="rounded-lg border border-white/[0.07] bg-[#0d0d13] px-2 py-1 text-zinc-300">
-                  {m}
+              {GUARANTEES.map((g) => (
+                <span key={g} className="rounded-lg border border-white/[0.07] bg-[#0d0d13] px-2 py-1 text-zinc-300">
+                  {g}
                 </span>
               ))}
             </div>
