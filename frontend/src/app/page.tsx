@@ -10,6 +10,7 @@ import QuantumPolyhedraCards from "@/components/QuantumPolyhedraCards";
 import QuantumTabsShowcase from "@/components/QuantumTabsShowcase";
 import StudioLauncher from "@/components/StudioLauncher";
 import { ImagesBadge } from "@/components/ui/images-badge";
+import { Vortex } from "@/components/ui/vortex";
 
 const BADGE_PREVIEWS = [
   "data:image/svg+xml;utf8," +
@@ -47,40 +48,52 @@ const WORKFLOW = [
 export default function HomePage() {
   return (
     <div className="relative space-y-10">
-      {/* Cryogenic Quantum Lab Header */}
+      {/* Aceternity Vortex Landing Hero */}
       <CinematicSection>
-        <section className="flex flex-col justify-between gap-6 border-b border-line pb-7 lg:flex-row lg:items-end">
-          <div className="max-w-2xl space-y-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-muted">
+        <div className="w-full overflow-hidden rounded-2xl border border-line-strong shadow-[0_24px_70px_-20px_rgba(56,189,248,0.28)]">
+          <Vortex
+            backgroundColor="#040711"
+            baseHue={195}
+            rangeHue={110}
+            className="flex min-h-[26rem] w-full flex-col items-center justify-center px-5 py-12 text-center md:px-10"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-[#0a1020]/85 px-3 py-1 text-[11px] font-medium text-ink-muted backdrop-blur-md">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
                 <span className="font-mono">Qiskit Aer 0.18.4 · Cryo-Sim Engine</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-gold/30 bg-gold-soft px-2.5 py-1 font-mono text-[11px] font-medium text-gold">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-gold-soft px-3 py-1 font-mono text-[11px] font-medium text-gold backdrop-blur-md">
                 Team Outliers · DTU
               </div>
             </div>
-            <h1 className="text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-[#F4F8FF] sm:text-[42px]">
+
+            <h1 className="max-w-3xl text-3xl font-bold leading-[1.1] tracking-[-0.03em] text-white sm:text-5xl">
               Quantum learning, built like a{" "}
-              <span className="bg-gradient-to-r from-[#00BFFF] via-[#8A2BE2] to-[#00FF7F] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#38BDF8] via-[#A855F7] to-[#34D399] bg-clip-text text-transparent">
                 precision hardware lab.
               </span>
             </h1>
-            <p className="max-w-[58ch] text-sm leading-relaxed text-ink-muted">
+
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 md:text-base">
               Visualize 3D Bloch statevectors, watch entanglement propagate gate-by-gate, run AST-validated Qiskit code, and debug misconceptions with QT — directly in your browser.
             </p>
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Link href="/circuit-lab" className="sci-btn-primary px-4 py-2 text-xs">
-                Open 3D Circuit Lab <ArrowRight className="h-3.5 w-3.5" />
+
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row">
+              <Link
+                href="/circuit-lab"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-5 py-2.5 text-sm font-medium text-white shadow-[0px_2px_0px_0px_#FFFFFF40_inset] transition hover:bg-[#1D4ED8]"
+              >
+                Open 3D Circuit Lab <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/animations" className="sci-btn-secondary px-4 py-2 text-xs">
+              <Link
+                href="/animations"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/10"
+              >
                 Explore Motion Labs
               </Link>
-              <span className="ml-1 hidden font-mono text-[11px] text-ink-subtle sm:inline">
-                Press <kbd className="rounded border border-line bg-surface px-1 py-0.5 text-[10px]">⌘K</kbd> to jump anywhere
-              </span>
             </div>
-            <div className="pt-2">
+
+            <div className="mt-6">
               <ImagesBadge
                 text="Hover to Preview QLearn Quantum Labs"
                 images={BADGE_PREVIEWS}
@@ -91,11 +104,8 @@ export default function HomePage() {
                 hoverSpread={50}
               />
             </div>
-          </div>
 
-          {/* Dense Hairline KPI Strip */}
-          <Tilt3DCard className="shrink-0 rounded-lg border border-line bg-surface">
-            <dl className="grid grid-cols-2 text-xs">
+            <dl className="mt-8 grid grid-cols-2 overflow-hidden rounded-xl border border-white/10 bg-[#070b17]/80 text-xs backdrop-blur-md sm:grid-cols-4">
               {[
                 { k: "Modules", v: "11" },
                 { k: "Algorithms", v: "6" },
@@ -104,17 +114,15 @@ export default function HomePage() {
               ].map((m, idx) => (
                 <div
                   key={m.k}
-                  className={`min-w-[116px] px-4 py-3 ${idx >= 2 ? "border-t border-line" : ""} ${
-                    idx % 2 === 1 ? "border-l border-line" : ""
-                  }`}
+                  className={`min-w-[116px] px-5 py-3 ${idx > 0 ? "border-t border-white/10 sm:border-l sm:border-t-0" : ""}`}
                 >
-                  <dt className="text-[11px] text-ink-subtle">{m.k}</dt>
-                  <dd className="mt-0.5 font-mono text-lg font-semibold text-ink">{m.v}</dd>
+                  <dt className="text-[11px] text-slate-400">{m.k}</dt>
+                  <dd className="mt-0.5 font-mono text-lg font-semibold text-white">{m.v}</dd>
                 </div>
               ))}
             </dl>
-          </Tilt3DCard>
-        </section>
+          </Vortex>
+        </div>
       </CinematicSection>
 
       {/* Primary Interactive Split: Motion Circuit Flow + Real-Time 3D WebGL Bloch Core */}
