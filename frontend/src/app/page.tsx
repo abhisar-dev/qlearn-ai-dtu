@@ -7,6 +7,7 @@ import {
 import QuantumCryoCanvas from "@/components/QuantumCryoCanvas";
 import QuantumCircuitFlowDiagram from "@/components/QuantumCircuitFlowDiagram";
 import QuantumPolyhedraCards from "@/components/QuantumPolyhedraCards";
+import QuantumTabsShowcase from "@/components/QuantumTabsShowcase";
 import StudioLauncher from "@/components/StudioLauncher";
 
 const ALGORITHMS = [
@@ -104,6 +105,11 @@ export default function HomePage() {
       {/* 3D Polyhedra Core Quantum Pillars (Tetrahedron · Octahedron · Icosahedron) */}
       <CinematicSection delay={0.1}>
         <QuantumPolyhedraCards />
+      </CinematicSection>
+
+      {/* Aceternity 3D Stacked Interactive Workspace Tabs */}
+      <CinematicSection delay={0.11}>
+        <QuantumTabsShowcase />
       </CinematicSection>
 
       {/* Interactive Studio Launcher */}
