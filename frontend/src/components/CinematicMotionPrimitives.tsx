@@ -99,7 +99,15 @@ export function Tilt3DCard({
         scale: tilt.active ? 1.02 : 1,
       }}
       transition={{ type: "spring", stiffness: 260, damping: 22 }}
-      style={{ transformStyle: "preserve-3d", perspective: 950 }}
+      style={{
+        transformStyle: "preserve-3d",
+        perspective: 950,
+        backgroundColor: "#1f2121",
+        backgroundImage:
+          'linear-gradient(155deg, rgba(20, 22, 24, 0.88) 0%, rgba(31, 33, 33, 0.82) 100%), url("https://images.unsplash.com/photo-1505506874110-6a7a69069a08?q=80&w=1287&auto=format&fit=crop")',
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
       className={`relative overflow-hidden ${className}`}
     >
       {tilt.active && (
