@@ -10,6 +10,7 @@ import QuantumPolyhedraCards from "@/components/QuantumPolyhedraCards";
 import QuantumTabsShowcase from "@/components/QuantumTabsShowcase";
 import StudioLauncher from "@/components/StudioLauncher";
 import { ImagesBadge } from "@/components/ui/images-badge";
+import { FocusCards, type FocusCardItem } from "@/components/ui/focus-cards";
 
 const BADGE_PREVIEWS = [
   "data:image/svg+xml;utf8," +
@@ -34,6 +35,19 @@ const ALGORITHMS = [
   { slug: "vqe", id: "ALG-05", title: "VQE (H₂ STO-3G)", note: "Ground energy −1.8573 Ha electronic", qubits: "2q", category: "Chemistry" },
   { slug: "bernstein-vazirani", id: "ALG-06", title: "Bernstein–Vazirani", note: "Recovers hidden bitstring s = 110", qubits: "4q", category: "Oracle" },
 ];
+
+const FOCUS_ALGORITHM_CARDS: FocusCardItem[] = ALGORITHMS.map((a, i) => {
+  const accents = ["#38BDF8", "#A855F7", "#34D399", "#38BDF8", "#A855F7", "#34D399"];
+  const col = accents[i % accents.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260"><defs><radialGradient id="g" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="${col}" stop-opacity="0.38"/><stop offset="100%" stop-color="#070b17" stop-opacity="1"/></radialGradient></defs><rect width="400" height="260" fill="url(#g)"/><circle cx="200" cy="110" r="62" fill="none" stroke="${col}" stroke-width="1.5" stroke-opacity="0.55"/><ellipse cx="200" cy="110" rx="95" ry="30" transform="rotate(${-20 + i * 18} 200 110)" fill="none" stroke="${col}" stroke-width="1.2" stroke-opacity="0.45"/><line x1="40" y1="110" x2="360" y2="110" stroke="#94a3b8" stroke-opacity="0.2"/><text x="24" y="34" fill="${col}" font-family="monospace" font-size="13">${a.id} // ${a.qubits}</text></svg>`;
+  return {
+    title: a.title,
+    subtitle: a.note,
+    tag: `${a.category} · ${a.qubits}`,
+    href: `/algorithms/${a.slug}`,
+    src: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+  };
+});
 
 const WORKFLOW = [
   { n: "01", title: "Learn", href: "/learn", desc: "11 modular essays & checks" },
@@ -137,6 +151,24 @@ export default function HomePage() {
       {/* Aceternity 3D Stacked Interactive Workspace Tabs */}
       <CinematicSection delay={0.11}>
         <QuantumTabsShowcase />
+      </CinematicSection>
+
+      {/* Aceternity FocusCards — Hover to Focus Quantum Algorithms */}
+      <CinematicSection delay={0.12}>
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Algorithm Focus Gallery</h2>
+              <p className="text-xs text-ink-muted">
+                Hover any algorithm card to focus while others blur into depth
+              </p>
+            </div>
+            <Link href="/algorithms" className="text-xs font-medium text-accent hover:underline">
+              Explore all 6 →
+            </Link>
+          </div>
+          <FocusCards cards={FOCUS_ALGORITHM_CARDS} />
+        </section>
       </CinematicSection>
 
       {/* Interactive Studio Launcher */}
