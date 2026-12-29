@@ -8,6 +8,7 @@ import QuantumCryoCanvas from "@/components/QuantumCryoCanvas";
 import QuantumCircuitFlowDiagram from "@/components/QuantumCircuitFlowDiagram";
 import QuantumPolyhedraCards from "@/components/QuantumPolyhedraCards";
 import QuantumTabsShowcase from "@/components/QuantumTabsShowcase";
+import QuantumDiagramsSuite from "@/components/QuantumDiagramsSuite";
 import StudioLauncher from "@/components/StudioLauncher";
 import { FocusCards, type FocusCardItem } from "@/components/ui/focus-cards";
 
@@ -114,6 +115,11 @@ export default function OverviewPage() {
             <QuantumCryoCanvas />
           </div>
         </section>
+      </CinematicSection>
+
+      {/* Interactive Quantum Diagrams Suite (Interference, Grover Amplification, Teleportation) */}
+      <CinematicSection delay={0.09}>
+        <QuantumDiagramsSuite />
       </CinematicSection>
 
       {/* 3D Polyhedra Core Quantum Pillars (Tetrahedron · Octahedron · Icosahedron) */}
