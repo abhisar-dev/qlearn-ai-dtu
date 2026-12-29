@@ -41,8 +41,7 @@ const NAV_GROUPS: { heading: string; items: NavEntry[] }[] = [
   {
     heading: "Workspace",
     items: [
-      { href: "/", label: "Overview", icon: Home },
-      { href: "/landing", label: "Landing", icon: Sparkles },
+      { href: "/overview", label: "Overview", icon: Home },
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/mentor", label: "QT Mentor", icon: MessageSquare },
     ],
@@ -76,7 +75,7 @@ const NAV_GROUPS: { heading: string; items: NavEntry[] }[] = [
 const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 function getBreadcrumb(pathname: string): string {
-  if (pathname === "/") return "Overview";
+  if (pathname === "/" || pathname === "/overview") return "Overview";
   if (pathname.startsWith("/learn/")) return "Module Reader";
   if (pathname.startsWith("/algorithms/")) return "Algorithm Dossier";
   if (pathname.startsWith("/passport/")) return "Skill Passport";
@@ -156,8 +155,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
+  const isLandingRoute = pathname === "/";
   const isWorkspaceRoute = pathname === "/circuit-lab" || pathname === "/code-lab";
   const crumb = getBreadcrumb(pathname);
+
+  if (isLandingRoute) {
+    return <PageTransition3D>{children}</PageTransition3D>;
+  }
 
   const renderRailContent = (isMobile = false) => {
     const compact = collapsed && !isMobile;
