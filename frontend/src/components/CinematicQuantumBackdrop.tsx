@@ -3,67 +3,19 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-function createQuantumSpaceCanvas(width: number, height: number): HTMLCanvasElement {
-  const can = document.createElement("canvas");
-  can.width = width;
-  can.height = height;
-  const ctx = can.getContext("2d");
-  if (!ctx) return can;
-
-  // Deep Space Void Gradient (#040711 -> #090E22 -> #121232)
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#040711");
-  bg.addColorStop(0.5, "#090E22");
-  bg.addColorStop(1, "#121232");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
-
-  // Subtle Space Nebula Glows
-  const g1 = ctx.createRadialGradient(width * 0.74, height * 0.34, 2, width * 0.74, height * 0.34, width * 0.44);
-  g1.addColorStop(0, "rgba(56, 189, 248, 0.55)");
-  g1.addColorStop(0.45, "rgba(168, 85, 247, 0.3)");
-  g1.addColorStop(1, "rgba(4, 7, 17, 0)");
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, width, height);
-
-  const g2 = ctx.createRadialGradient(width * 0.25, height * 0.7, 2, width * 0.25, height * 0.7, width * 0.4);
-  g2.addColorStop(0, "rgba(52, 211, 153, 0.42)");
-  g2.addColorStop(0.5, "rgba(56, 189, 248, 0.2)");
-  g2.addColorStop(1, "rgba(4, 7, 17, 0)");
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, width, height);
-
-  // Quantum Orbital Rings & Planet Core
-  const cx = width * 0.52;
-  const cy = height * 0.5;
-  ctx.strokeStyle = "#00BFFF";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, width * 0.32, height * 0.14, -0.35, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = "#8A2BE2";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, width * 0.28, height * 0.18, 0.45, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = "#00FF7F";
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.arc(cx, cy, Math.min(width, height) * 0.18, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Bright Stars
-  for (let i = 0; i < 140; i++) {
-    const sx = (Math.sin(i * 12.9898) * 0.5 + 0.5) * width;
-    const sy = (Math.cos(i * 78.233) * 0.5 + 0.5) * height;
-    ctx.fillStyle = i % 3 === 0 ? "#00FF7F" : i % 2 === 0 ? "#00BFFF" : "#F4F8FF";
-    ctx.fillRect(sx, sy, 2, 2);
-  }
-
-  return can;
+interface ParticleData {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  rx: number;
+  ry: number;
+  rotSpeed: number;
+  phase: number;
+  colorIdx: number;
 }
+
+const PARTICLE_COUNT = 1150;
 
 export default function CinematicQuantumBackdrop() {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -71,6 +23,10 @@ export default function CinematicQuantumBackdrop() {
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -83,128 +39,208 @@ export default function CinematicQuantumBackdrop() {
       return;
     }
 
-    const targetCameraZ = 180;
-    const instanceSize = 1;
-    const randRangeZ = 2 * targetCameraZ * 0.99;
-    const initCameraZ = targetCameraZ / 5; // 36
-
-    const getSize = () => ({
-      w: window.innerWidth || 1280,
-      h: window.innerHeight || 800,
-    });
-
-    const { w, h } = getSize();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(w, h, false);
-    container.innerHTML = "";
-    container.appendChild(renderer.domElement);
-
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, w / h, 0.5, 1000);
-    camera.position.set(0, 0, initCameraZ);
+    const camera = new THREE.PerspectiveCamera(
+      52,
+      Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
+      0.1,
+      140
+    );
+    camera.position.set(0, 0, 28);
 
-    function projectPoint(x: number, y: number, targetZ: number) {
-      const halfH = 0.5;
-      const d = targetCameraZ;
-      const D = -targetZ + d;
-      const H = (halfH / d) * D;
-      const s = H / halfH;
-      return { s, p: new THREE.Vector3(x * s, y * s, targetZ) };
-    }
-
-    // InstancedMesh Perspective-Aligned Voxel Assembly (subtle opacity so foreground UI stays razor-sharp)
-    const nRow = 112;
-    const nCol = 156;
-    const sz = instanceSize;
-    const geom = new THREE.BoxGeometry(sz, sz, sz).translate(0, 0, -0.5 * sz);
-    const mat = new THREE.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-    const mesh = new THREE.InstancedMesh(geom, mat, nCol * nRow);
-
-    const artCanvas = createQuantumSpaceCanvas(nCol, nRow);
-    const ctx = artCanvas.getContext("2d");
-    const imgData = ctx ? ctx.getImageData(0, 0, nCol, nRow).data : null;
-
-    const matrix = new THREE.Matrix4();
-    const scaleMatrix = new THREE.Matrix4();
-    const color = new THREE.Color();
-
-    for (let i = 0, c = 0; i < nRow; ++i) {
-      for (let j = 0; j < nCol; ++j) {
-        const { p, s } = projectPoint(
-          (j - nCol / 2 + 0.5) * sz,
-          (nRow / 2 - i + 0.5) * sz,
-          THREE.MathUtils.randFloatSpread(randRangeZ) * sz
-        );
-        matrix.makeTranslation(p.x, p.y, p.z);
-        scaleMatrix.makeScale(s, s, s);
-        matrix.multiply(scaleMatrix);
-        mesh.setMatrixAt(c, matrix);
-
-        if (imgData) {
-          const idx = c * 4;
-          color.setRGB(imgData[idx] / 255, imgData[idx + 1] / 255, imgData[idx + 2] / 255);
-        } else {
-          color.setHex(0x00bfff);
-        }
-        mesh.setColorAt(c, color);
-        ++c;
-      }
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    scene.add(mesh);
-
-    let targetZ = initCameraZ;
-    let curZ = initCameraZ;
-    const pointer = { x: 0, y: 0 };
-
-    const updateScrollTarget = () => {
-      const H = Math.max(1, document.documentElement.offsetHeight - window.innerHeight);
-      const r = Math.min(1, Math.max(0, window.scrollY / H));
-      targetZ = initCameraZ + (targetCameraZ - initCameraZ) * r;
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      pointer.x = (e.clientX / (window.innerWidth || 1) - 0.5) * 2;
-      pointer.y = (e.clientY / (window.innerHeight || 1) - 0.5) * 2;
-    };
-
-    const onResize = () => {
-      const size = getSize();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(size.w, size.h, false);
-      camera.aspect = size.w / size.h;
+    const updateSize = () => {
+      const width = Math.max(1, window.innerWidth);
+      const height = Math.max(1, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
 
-    window.addEventListener("scroll", updateScrollTarget, { passive: true });
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("resize", onResize);
-    updateScrollTarget();
+    updateSize();
+    renderer.setClearColor(0, 0);
+    renderer.domElement.className = "block h-full w-full";
+    container.appendChild(renderer.domElement);
 
+    const geometry = new THREE.BoxGeometry(0.36, 0.36, 0.36);
+    const material = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const mesh = new THREE.InstancedMesh(geometry, material, PARTICLE_COUNT);
+    scene.add(mesh);
+
+    const darkPalette = [
+      new THREE.Color("#0ea5e9"),
+      new THREE.Color("#38bdf8"),
+      new THREE.Color("#7c3aed"),
+      new THREE.Color("#a855f7"),
+      new THREE.Color("#2dd4bf"),
+      new THREE.Color("#34d399"),
+      new THREE.Color("#312e81"),
+    ];
+
+    const lightPalette = [
+      new THREE.Color("#0284c7"),
+      new THREE.Color("#38bdf8"),
+      new THREE.Color("#7c3aed"),
+      new THREE.Color("#0d9488"),
+      new THREE.Color("#059669"),
+      new THREE.Color("#6366f1"),
+    ];
+
+    const particles: ParticleData[] = Array.from(
+      { length: PARTICLE_COUNT },
+      (_, idx) => {
+        const s1 = 43758.5453 * Math.sin(12.9898 * idx);
+        const r = s1 - Math.floor(s1);
+        const s2 = 24634.6345 * Math.sin(78.233 * idx + 1.7);
+        const o = s2 - Math.floor(s2);
+        const s3 = 19532.1234 * Math.sin(39.425 * idx + 4.3);
+        const d = s3 - Math.floor(s3);
+        const s4 = 32411.981 * Math.sin(93.11 * idx + 8.9);
+        const u = s4 - Math.floor(s4);
+
+        const band = idx % 3;
+        let x: number;
+        let y: number;
+        let z: number;
+
+        if (band === 0) {
+          const e = (r - 0.5) * 48;
+          x = e + 4;
+          y = 0.24 * e + (o - 0.5) * 21.6;
+          z = -24 + 30 * d;
+        } else if (band === 1) {
+          x = (r - 0.5) * 62;
+          y = (o - 0.5) * 40;
+          z = -40 + 44 * d;
+        } else {
+          x = (r - 0.5) * 36 + (u > 0.5 ? 6 : -4);
+          y = (o - 0.5) * 26;
+          z = -30 + 24 * d;
+        }
+
+        return {
+          x,
+          y,
+          z,
+          scale: 0.3 + 0.95 * u,
+          rx: r * Math.PI,
+          ry: o * Math.PI,
+          rotSpeed: 0.15 + 0.55 * u,
+          phase: r * Math.PI * 2,
+          colorIdx: idx,
+        };
+      }
+    );
+
+    const applyTheme = () => {
+      const isLight = document.documentElement.classList.contains("light");
+      const palette = isLight ? lightPalette : darkPalette;
+      material.blending = isLight
+        ? THREE.NormalBlending
+        : THREE.AdditiveBlending;
+      material.opacity = isLight ? 0.085 : 0.24;
+      material.needsUpdate = true;
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        mesh.setColorAt(i, palette[particles[i].colorIdx % palette.length]);
+      }
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
+    };
+
+    applyTheme();
+
+    const dummy = new THREE.Object3D();
+    let targetX = 0;
+    let targetY = 0;
+    let currentX = 0;
+    let currentY = 0;
     let rafId = 0;
-    const animate = () => {
-      rafId = requestAnimationFrame(animate);
-      curZ += (targetZ - curZ) * 0.085;
-      camera.position.z = curZ;
-      camera.position.x += (pointer.x * 2.5 - camera.position.x) * 0.05;
-      camera.position.y += (-pointer.y * 1.8 - camera.position.y) * 0.05;
+    const clock = new THREE.Clock();
+
+    const renderFrame = (elapsed: number) => {
+      currentX += (targetX - currentX) * 0.04;
+      currentY += (targetY - currentY) * 0.04;
+      camera.position.x = 2.2 * currentX;
+      camera.position.y = 1.6 * currentY;
+      camera.lookAt(0, 0, -6);
+
+      mesh.rotation.y = 0.032 * elapsed;
+      mesh.rotation.x = 0.08 * Math.sin(0.024 * elapsed);
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = particles[i];
+        const px = p.x + 0.7 * Math.sin(0.18 * elapsed + p.phase);
+        const py = p.y + 0.7 * Math.cos(0.16 * elapsed + p.phase);
+        const s = p.scale * (0.88 + 0.18 * Math.sin(0.8 * elapsed + p.phase));
+
+        dummy.position.set(px, py, p.z);
+        dummy.rotation.set(
+          p.rx + elapsed * p.rotSpeed * 0.35,
+          p.ry + elapsed * p.rotSpeed * 0.45,
+          0
+        );
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      }
+
+      mesh.instanceMatrix.needsUpdate = true;
       renderer.render(scene, camera);
     };
+
+    const animate = () => {
+      renderFrame(clock.getElapsedTime());
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(animate);
+      }
+    };
+
+    const handleMouseMove = (event: MouseEvent) => {
+      targetX = (event.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      targetY = -(2 * (event.clientY / Math.max(1, window.innerHeight) - 0.5));
+    };
+
+    const handleResize = () => {
+      updateSize();
+      if (reducedMotion) {
+        renderFrame(0);
+      }
+    };
+
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    window.addEventListener("resize", handleResize);
+
+    const observer = new MutationObserver(() => {
+      applyTheme();
+      if (reducedMotion) {
+        renderFrame(0);
+      }
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
     animate();
 
     return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", updateScrollTarget);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("resize", onResize);
-      geom.dispose();
-      mat.dispose();
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("resize", handleResize);
+      observer.disconnect();
+      geometry.dispose();
+      material.dispose();
+      mesh.dispose();
       renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
     };
   }, []);
 
@@ -212,7 +248,7 @@ export default function CinematicQuantumBackdrop() {
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-45 [&>canvas]:block [&>canvas]:h-full [&>canvas]:w-full"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
     />
   );
 }
