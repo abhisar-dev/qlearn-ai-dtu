@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as THREE from "three";
+import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { CardBody, CardContainer, CardItem } from "@/components/ui/3d-card";
 
@@ -76,12 +77,19 @@ function PolyhedronCanvas({
   shape,
   color,
   mouseRef,
+  isHovered,
 }: {
   shape: ShapeKind;
   color: number;
   mouseRef: React.MutableRefObject<{ x: number; y: number }>;
+  isHovered: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hoveredRef = useRef(isHovered);
+
+  useEffect(() => {
+    hoveredRef.current = isHovered;
+  }, [isHovered]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -170,6 +178,8 @@ function PolyhedronCanvas({
     let rafId = 0;
     const clock = new THREE.Clock();
     const curRot = { x: 0.3, y: 0.5 };
+    let curScale = 1;
+    let spinAccum = 0;
     const echoRots = [
       { x: 0.3, y: 0.5, lerp: 0.12 },
       { x: 0.3, y: 0.5, lerp: 0.08 },
@@ -179,9 +189,16 @@ function PolyhedronCanvas({
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
+      const activeHover = hoveredRef.current;
 
+      // Smooth 3D zoom & faster spin on card hover
+      const targetScale = activeHover ? 1.24 : 1.0;
+      curScale += (targetScale - curScale) * 0.1;
+      spinAccum += activeHover ? 0.025 : 0.006;
+
+      mesh.scale.setScalar(curScale);
       const targetX = -Math.PI / 3 + mouseRef.current.y * Math.PI * 0.65 + Math.sin(t * 0.6) * 0.15;
-      const targetY = Math.PI * 1.4 * mouseRef.current.x + t * 0.35;
+      const targetY = Math.PI * 1.4 * mouseRef.current.x + spinAccum;
 
       curRot.x += (targetX - curRot.x) * 0.12;
       curRot.y += (targetY - curRot.y) * 0.12;
@@ -191,6 +208,7 @@ function PolyhedronCanvas({
         const er = echoRots[idx];
         er.x += (curRot.x - er.x) * er.lerp;
         er.y += (curRot.y - er.y) * er.lerp;
+        line.scale.setScalar(1.18 * curScale);
         line.rotation.set(er.x, er.y, 0.6);
       });
 
@@ -222,6 +240,7 @@ function PolyhedronCanvas({
 
 export default function QuantumPolyhedraCards() {
   const [selected, setSelected] = useState<string>("build");
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const mouseRef = useRef({ x: 0.5, y: 0.5 });
 
   useEffect(() => {
@@ -250,41 +269,63 @@ export default function QuantumPolyhedraCards() {
       <div className="grid gap-5 md:grid-cols-3">
         {PILLARS.map((card) => {
           const isSelected = selected === card.id;
-          return (
-            <CardContainer key={card.id} containerClassName="h-full">
-              <CardBody
-                className={`cryo-glass group/card relative flex cursor-pointer flex-col justify-between transition-all duration-300 ${
-                  isSelected
-                    ? "border-accent/70 shadow-[0_0_28px_-8px_rgba(56,189,248,0.45)]"
-                    : "hover:border-line-strong hover:shadow-2xl hover:shadow-sky-500/10"
-                }`}
-              >
-                <div onClick={() => setSelected(card.id)} className="flex h-full flex-col justify-between [transform-style:preserve-3d]">
-                  {/* Header */}
-                  <CardItem
-                    translateZ={50}
-                    className="flex w-full items-center justify-between border-b border-line px-4 py-3"
-                  >
-                    <div>
-                      <span className="font-mono text-[10px] text-ink-subtle">STAGE {card.step}</span>
-                      <h3 className="text-base font-semibold text-ink">{card.title}</h3>
-                    </div>
-                    <span
-                      className="rounded border px-2 py-0.5 font-mono text-[10px] font-medium"
-                      style={{
-                        borderColor: `${card.accentHex}55`,
-                        color: card.accentHex,
-                        backgroundColor: `${card.accentHex}18`,
-                      }}
-                    >
-                      {card.badge}
-                    </span>
-                  </CardItem>
+          const isHovered = hoveredId === card.id;
+          const isOtherHovered = hoveredId !== null && hoveredId !== card.id;
 
-                  {/* 3D Polyhedron Canvas popping out in Z-space */}
-                  <CardItem translateZ={100} className="relative w-full py-2">
-                    <PolyhedronCanvas shape={card.shape} color={card.color} mouseRef={mouseRef} />
-                  </CardItem>
+          return (
+            <motion.div
+              key={card.id}
+              onMouseEnter={() => setHoveredId(card.id)}
+              onMouseLeave={() => setHoveredId(null)}
+              animate={{
+                scale: isHovered ? 1.07 : isOtherHovered ? 0.96 : 1,
+                y: isHovered ? -10 : 0,
+                opacity: isOtherHovered ? 0.78 : 1,
+              }}
+              transition={{ type: "spring", stiffness: 260, damping: 22 }}
+              className={isHovered ? "relative z-20 h-full" : "relative z-0 h-full"}
+            >
+              <CardContainer containerClassName="h-full">
+                <CardBody
+                  className={`cryo-glass group/card relative flex cursor-pointer flex-col justify-between transition-all duration-300 ${
+                    isHovered
+                      ? "border-accent shadow-[0_20px_50px_-10px_rgba(56,189,248,0.55)]"
+                      : isSelected
+                      ? "border-accent/70 shadow-[0_0_28px_-8px_rgba(56,189,248,0.45)]"
+                      : "hover:border-line-strong"
+                  }`}
+                >
+                  <div onClick={() => setSelected(card.id)} className="flex h-full flex-col justify-between [transform-style:preserve-3d]">
+                    {/* Header */}
+                    <CardItem
+                      translateZ={50}
+                      className="flex w-full items-center justify-between border-b border-line px-4 py-3"
+                    >
+                      <div>
+                        <span className="font-mono text-[10px] text-ink-subtle">STAGE {card.step}</span>
+                        <h3 className="text-base font-semibold text-ink">{card.title}</h3>
+                      </div>
+                      <span
+                        className="rounded border px-2 py-0.5 font-mono text-[10px] font-medium"
+                        style={{
+                          borderColor: `${card.accentHex}55`,
+                          color: card.accentHex,
+                          backgroundColor: `${card.accentHex}18`,
+                        }}
+                      >
+                        {card.badge}
+                      </span>
+                    </CardItem>
+
+                    {/* 3D Polyhedron Canvas popping out in Z-space */}
+                    <CardItem translateZ={110} className="relative w-full py-2">
+                      <PolyhedronCanvas
+                        shape={card.shape}
+                        color={card.color}
+                        mouseRef={mouseRef}
+                        isHovered={isHovered}
+                      />
+                    </CardItem>
 
                   {/* Points */}
                   <CardItem
@@ -320,9 +361,10 @@ export default function QuantumPolyhedraCards() {
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                   </CardItem>
-                </div>
-              </CardBody>
-            </CardContainer>
+                  </div>
+                </CardBody>
+              </CardContainer>
+            </motion.div>
           );
         })}
       </div>
