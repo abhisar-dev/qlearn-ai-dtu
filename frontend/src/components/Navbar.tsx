@@ -42,6 +42,7 @@ const NAV_GROUPS: { heading: string; items: NavEntry[] }[] = [
     heading: "Workspace",
     items: [
       { href: "/", label: "Overview", icon: Home },
+      { href: "/landing", label: "Landing", icon: Sparkles },
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/mentor", label: "QT Mentor", icon: MessageSquare },
     ],
