@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import { ArrowUpRight } from "lucide-react";
+import { CardBody, CardContainer, CardItem } from "@/components/ui/3d-card";
 
 type ShapeKind = "Tetrahedron" | "Octahedron" | "Icosahedron";
 
@@ -246,70 +247,82 @@ export default function QuantumPolyhedraCards() {
         <span className="font-mono text-[11px] text-ink-subtle">3D WebGL · 01–03</span>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-3">
         {PILLARS.map((card) => {
           const isSelected = selected === card.id;
           return (
-            <div
-              key={card.id}
-              onClick={() => setSelected(card.id)}
-              className={`cryo-glass group relative flex cursor-pointer flex-col justify-between overflow-hidden transition-all duration-300 ${
-                isSelected
-                  ? "border-accent/70 shadow-[0_0_28px_-8px_rgba(56,189,248,0.4)]"
-                  : "hover:border-line-strong"
-              }`}
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <div>
-                  <span className="font-mono text-[10px] text-ink-subtle">STAGE {card.step}</span>
-                  <h3 className="text-base font-semibold text-ink">{card.title}</h3>
-                </div>
-                <span
-                  className="rounded border px-2 py-0.5 font-mono text-[10px] font-medium"
-                  style={{
-                    borderColor: `${card.accentHex}55`,
-                    color: card.accentHex,
-                    backgroundColor: `${card.accentHex}18`,
-                  }}
-                >
-                  {card.badge}
-                </span>
-              </div>
-
-              {/* 3D Polyhedron Canvas */}
-              <div className="relative py-2">
-                <PolyhedronCanvas shape={card.shape} color={card.color} mouseRef={mouseRef} />
-              </div>
-
-              {/* Points */}
-              <ul className="space-y-1.5 border-t border-line px-4 py-3 text-xs text-ink-muted">
-                {card.points.map((pt) => (
-                  <li key={pt} className="flex items-start gap-2">
+            <CardContainer key={card.id} containerClassName="h-full">
+              <CardBody
+                className={`cryo-glass group/card relative flex cursor-pointer flex-col justify-between transition-all duration-300 ${
+                  isSelected
+                    ? "border-accent/70 shadow-[0_0_28px_-8px_rgba(56,189,248,0.45)]"
+                    : "hover:border-line-strong hover:shadow-2xl hover:shadow-sky-500/10"
+                }`}
+              >
+                <div onClick={() => setSelected(card.id)} className="flex h-full flex-col justify-between [transform-style:preserve-3d]">
+                  {/* Header */}
+                  <CardItem
+                    translateZ={50}
+                    className="flex w-full items-center justify-between border-b border-line px-4 py-3"
+                  >
+                    <div>
+                      <span className="font-mono text-[10px] text-ink-subtle">STAGE {card.step}</span>
+                      <h3 className="text-base font-semibold text-ink">{card.title}</h3>
+                    </div>
                     <span
-                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: card.accentHex }}
-                    />
-                    <span>{pt}</span>
-                  </li>
-                ))}
-              </ul>
+                      className="rounded border px-2 py-0.5 font-mono text-[10px] font-medium"
+                      style={{
+                        borderColor: `${card.accentHex}55`,
+                        color: card.accentHex,
+                        backgroundColor: `${card.accentHex}18`,
+                      }}
+                    >
+                      {card.badge}
+                    </span>
+                  </CardItem>
 
-              {/* Footer CTA */}
-              <div className="border-t border-line bg-surface/60 px-4 py-3">
-                <Link
-                  href={card.href}
-                  className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-medium transition ${
-                    isSelected
-                      ? "bg-accent text-accent-fg hover:bg-accent-hover"
-                      : "border border-line-strong bg-subtle/60 text-ink hover:border-accent hover:text-accent"
-                  }`}
-                >
-                  <span>{card.cta}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
+                  {/* 3D Polyhedron Canvas popping out in Z-space */}
+                  <CardItem translateZ={100} className="relative w-full py-2">
+                    <PolyhedronCanvas shape={card.shape} color={card.color} mouseRef={mouseRef} />
+                  </CardItem>
+
+                  {/* Points */}
+                  <CardItem
+                    as="ul"
+                    translateZ={40}
+                    className="w-full space-y-1.5 border-t border-line px-4 py-3 text-xs text-ink-muted"
+                  >
+                    {card.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-2">
+                        <span
+                          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: card.accentHex }}
+                        />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </CardItem>
+
+                  {/* Footer CTA */}
+                  <CardItem
+                    translateZ={30}
+                    className="w-full rounded-b-[10px] border-t border-line bg-surface/60 px-4 py-3"
+                  >
+                    <Link
+                      href={card.href}
+                      className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-medium transition ${
+                        isSelected
+                          ? "bg-accent text-accent-fg hover:bg-accent-hover"
+                          : "border border-line-strong bg-subtle/60 text-ink hover:border-accent hover:text-accent"
+                      }`}
+                    >
+                      <span>{card.cta}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </CardItem>
+                </div>
+              </CardBody>
+            </CardContainer>
           );
         })}
       </div>
